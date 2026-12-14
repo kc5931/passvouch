@@ -1,0 +1,1136 @@
+{
+  "counts": {
+    "canonText": 20,
+    "canonSeatField": 24,
+    "expandSeats": 18,
+    "canonDate": 21,
+    "normEmail": 16,
+    "maskHint": 7,
+    "canonMaskedHint": 8,
+    "nameHint": 6,
+    "hashes": 3,
+    "emailHashes": 2,
+    "maskedHashes": 2,
+    "nameHashes": 1
+  },
+  "version": 1,
+  "spec": "src/shared/canonical.ts",
+  "note": "Inputs are UTF-8 strings with the exact bytes in inputHex. Operate on bytes, never JS code points. reject:true means the function must fail. Hashes come from `cast keccak` and are re-asserted by CanonicalTicket.t.sol.",
+  "canonText": [
+    {
+      "id": "spec-pipe",
+      "input": "Taylor Swift | The Eras Tour",
+      "inputHex": "0x5461796c6f72205377696674207c20546865204572617320546f7572",
+      "reject": false,
+      "output": "TAYLOR SWIFT THE ERAS TOUR",
+      "outputHex": "0x5441594c4f5220535749465420544845204552415320544f5552"
+    },
+    {
+      "id": "spec-apos-entity",
+      "input": "Guns N&#39; Roses",
+      "inputHex": "0x47756e73204e262333393b20526f736573",
+      "reject": false,
+      "output": "GUNS N ROSES",
+      "outputHex": "0x47554e53204e20524f534553"
+    },
+    {
+      "id": "spec-amp-entity",
+      "input": "Rock &amp;  Roll Hall",
+      "inputHex": "0x526f636b2026616d703b2020526f6c6c2048616c6c",
+      "reject": false,
+      "output": "ROCK ROLL HALL",
+      "outputHex": "0x524f434b20524f4c4c2048414c4c"
+    },
+    {
+      "id": "spec-utf8-passthrough",
+      "input": "Beyoncé – Renaissance™",
+      "inputHex": "0x4265796f6e63c3a920e280932052656e61697373616e6365e284a2",
+      "reject": false,
+      "output": "BEYONCé RENAISSANCE",
+      "outputHex": "0x4245594f4e43c3a92052454e41495353414e4345"
+    },
+    {
+      "id": "entity-case",
+      "input": "A &AMP; B &Nbsp; C &QUOT;D&QUOT;",
+      "inputHex": "0x412026414d503b204220264e6273703b2043202651554f543b442651554f543b",
+      "reject": false,
+      "output": "A B C D",
+      "outputHex": "0x41204220432044"
+    },
+    {
+      "id": "entity-hex",
+      "input": "A&#x26;B &#X27;C &#xA0;D",
+      "inputHex": "0x4126237832363b422026235832373b432026237841303b44",
+      "reject": false,
+      "output": "A B C D",
+      "outputHex": "0x41204220432044"
+    },
+    {
+      "id": "apostrophes-deleted",
+      "input": "Mr. O'Brien’s ‘Best’ &rsquo;x&lsquo; &apos;y&#8217;z&#8216;",
+      "inputHex": "0x4d722e204f27427269656ee280997320e2809842657374e280992026727371756f3b78266c7371756f3b202661706f733b792623383231373b7a2623383231363b",
+      "reject": false,
+      "output": "MR OBRIENS BEST X YZ",
+      "outputHex": "0x4d52204f425249454e532042455354205820595a"
+    },
+    {
+      "id": "dashes-and-quotes",
+      "input": "A‐B‑C‒D–E—F―G “H”",
+      "inputHex": "0x41e2809042e2809143e2809244e2809345e2809446e280954720e2809c48e2809d",
+      "reject": false,
+      "output": "A B C D E F G H",
+      "outputHex": "0x412042204320442045204620472048"
+    },
+    {
+      "id": "symbols",
+      "input": "A B•C…D·E®F©G™H",
+      "inputHex": "0x412042e280a243e280a644c2b745c2ae46c2a947e284a248",
+      "reject": false,
+      "output": "A B C D E F G H",
+      "outputHex": "0x412042204320442045204620472048"
+    },
+    {
+      "id": "unknown-entity-kept-as-text",
+      "input": "A &foo; B",
+      "inputHex": "0x412026666f6f3b2042",
+      "reject": false,
+      "output": "A FOO B",
+      "outputHex": "0x4120464f4f2042"
+    },
+    {
+      "id": "bare-ampersand",
+      "input": "A & B&C",
+      "inputHex": "0x41202620422643",
+      "reject": false,
+      "output": "A B C",
+      "outputHex": "0x4120422043"
+    },
+    {
+      "id": "lt-gt",
+      "input": "A &lt;B&gt; C",
+      "inputHex": "0x4120266c743b422667743b2043",
+      "reject": false,
+      "output": "A B C",
+      "outputHex": "0x4120422043"
+    },
+    {
+      "id": "digits",
+      "input": "Tour 2026: Night #1",
+      "inputHex": "0x546f757220323032363a204e69676874202331",
+      "reject": false,
+      "output": "TOUR 2026 NIGHT 1",
+      "outputHex": "0x544f55522032303236204e494748542031"
+    },
+    {
+      "id": "only-separators",
+      "input": " | - | ",
+      "inputHex": "0x207c202d207c20",
+      "reject": false,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "empty",
+      "input": "",
+      "inputHex": "0x",
+      "reject": false,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "lowercase-nonascii-untouched",
+      "input": "café ÉCOLE",
+      "inputHex": "0x636166c3a920c389434f4c45",
+      "reject": false,
+      "output": "CAFé ÉCOLE",
+      "outputHex": "0x434146c3a920c389434f4c45"
+    },
+    {
+      "id": "tabs-newlines",
+      "input": "A\tB\nC\r\nD",
+      "inputHex": "0x4109420a430d0a44",
+      "reject": false,
+      "output": "A B C D",
+      "outputHex": "0x41204220432044"
+    },
+    {
+      "id": "leading-trailing",
+      "input": "  • Hello  World •  ",
+      "inputHex": "0x2020e280a22048656c6c6f2020576f726c6420e280a22020",
+      "reject": false,
+      "output": "HELLO WORLD",
+      "outputHex": "0x48454c4c4f20574f524c44"
+    },
+    {
+      "id": "entity-no-semicolon",
+      "input": "A &amp B",
+      "inputHex": "0x412026616d702042",
+      "reject": false,
+      "output": "A AMP B",
+      "outputHex": "0x4120414d502042"
+    },
+    {
+      "id": "unlisted-e2-passthrough",
+      "input": "A‘B’C‚D",
+      "inputHex": "0x41e2809842e2809943e2809a44",
+      "reject": false,
+      "output": "ABC‚D",
+      "outputHex": "0x414243e2809a44"
+    }
+  ],
+  "canonSeatField": [
+    {
+      "id": "spec-section-prefix",
+      "field": "section",
+      "input": "Sec 112",
+      "inputHex": "0x53656320313132",
+      "reject": false,
+      "output": "112",
+      "outputHex": "0x313132"
+    },
+    {
+      "id": "spec-row-leading-zero",
+      "field": "row",
+      "input": "Row 05",
+      "inputHex": "0x526f77203035",
+      "reject": false,
+      "output": "5",
+      "outputHex": "0x35"
+    },
+    {
+      "id": "spec-section-letters",
+      "field": "section",
+      "input": "FLR A",
+      "inputHex": "0x464c522041",
+      "reject": false,
+      "output": "FLR A",
+      "outputHex": "0x464c522041"
+    },
+    {
+      "id": "spec-section-ga",
+      "field": "section",
+      "input": "General Admission",
+      "inputHex": "0x47656e6572616c2041646d697373696f6e",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "section-word",
+      "field": "section",
+      "input": "Section 101",
+      "inputHex": "0x53656374696f6e20313031",
+      "reject": false,
+      "output": "101",
+      "outputHex": "0x313031"
+    },
+    {
+      "id": "section-sect",
+      "field": "section",
+      "input": "SECT 7",
+      "inputHex": "0x534543542037",
+      "reject": false,
+      "output": "7",
+      "outputHex": "0x37"
+    },
+    {
+      "id": "section-prefix-only",
+      "field": "section",
+      "input": "Section",
+      "inputHex": "0x53656374696f6e",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "section-ga-short",
+      "field": "section",
+      "input": "GA",
+      "inputHex": "0x4741",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "section-ga-genadm",
+      "field": "section",
+      "input": "Gen Adm",
+      "inputHex": "0x47656e2041646d",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "section-ga-genadmission",
+      "field": "section",
+      "input": "GEN ADMISSION",
+      "inputHex": "0x47454e2041444d495353494f4e",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "section-ga-after-prefix",
+      "field": "section",
+      "input": "Section GA",
+      "inputHex": "0x53656374696f6e204741",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "section-prefix-dropped-once",
+      "field": "section",
+      "input": "Sec Sec 5",
+      "inputHex": "0x536563205365632035",
+      "reject": false,
+      "output": "SEC 5",
+      "outputHex": "0x5345432035"
+    },
+    {
+      "id": "row-prefix",
+      "field": "row",
+      "input": "ROW A",
+      "inputHex": "0x524f572041",
+      "reject": false,
+      "output": "A",
+      "outputHex": "0x41"
+    },
+    {
+      "id": "row-prefix-only",
+      "field": "row",
+      "input": "Row",
+      "inputHex": "0x526f77",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "row-zero",
+      "field": "row",
+      "input": "Row 000",
+      "inputHex": "0x526f7720303030",
+      "reject": false,
+      "output": "0",
+      "outputHex": "0x30"
+    },
+    {
+      "id": "row-other-prefix-kept",
+      "field": "row",
+      "input": "Sec 5",
+      "inputHex": "0x5365632035",
+      "reject": false,
+      "output": "SEC 5",
+      "outputHex": "0x5345432035"
+    },
+    {
+      "id": "seat-prefix",
+      "field": "seat",
+      "input": "Seat 007",
+      "inputHex": "0x5365617420303037",
+      "reject": false,
+      "output": "7",
+      "outputHex": "0x37"
+    },
+    {
+      "id": "seat-prefix-plural",
+      "field": "seat",
+      "input": "Seats 12",
+      "inputHex": "0x5365617473203132",
+      "reject": false,
+      "output": "12",
+      "outputHex": "0x3132"
+    },
+    {
+      "id": "seat-multi-token",
+      "field": "seat",
+      "input": "Seat 001 002 A03",
+      "inputHex": "0x53656174203030312030303220413033",
+      "reject": false,
+      "output": "1 2 A03",
+      "outputHex": "0x31203220413033"
+    },
+    {
+      "id": "seat-alnum-keeps-zero",
+      "field": "seat",
+      "input": "A007",
+      "inputHex": "0x41303037",
+      "reject": false,
+      "output": "A007",
+      "outputHex": "0x41303037"
+    },
+    {
+      "id": "empty",
+      "field": "seat",
+      "input": "",
+      "inputHex": "0x",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "cap-32-accepted",
+      "field": "seat",
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "inputHex": "0x4141414141414141414141414141414141414141414141414141414141414141",
+      "reject": false,
+      "output": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "outputHex": "0x4141414141414141414141414141414141414141414141414141414141414141"
+    },
+    {
+      "id": "cap-33-rejected",
+      "field": "seat",
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "inputHex": "0x414141414141414141414141414141414141414141414141414141414141414141",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "punctuation-collapsed",
+      "field": "section",
+      "input": "Sec. 1-12",
+      "inputHex": "0x5365632e20312d3132",
+      "reject": false,
+      "output": "1 12",
+      "outputHex": "0x31203132"
+    }
+  ],
+  "expandSeats": [
+    {
+      "id": "spec-range",
+      "input": "Seats 5-7",
+      "inputHex": "0x536561747320352d37",
+      "reject": false,
+      "output": [
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    {
+      "id": "single",
+      "input": "Seat 12",
+      "inputHex": "0x53656174203132",
+      "reject": false,
+      "output": [
+        "12"
+      ]
+    },
+    {
+      "id": "single-no-label",
+      "input": "12",
+      "inputHex": "0x3132",
+      "reject": false,
+      "output": [
+        "12"
+      ]
+    },
+    {
+      "id": "range-spaces",
+      "input": "Seats: 05 - 07",
+      "inputHex": "0x53656174733a203035202d203037",
+      "reject": false,
+      "output": [
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    {
+      "id": "range-en-dash",
+      "input": "Seats 5–7",
+      "inputHex": "0x53656174732035e2809337",
+      "reject": false,
+      "output": [
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    {
+      "id": "range-max-eight",
+      "input": "Seats 1-8",
+      "inputHex": "0x536561747320312d38",
+      "reject": false,
+      "output": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    {
+      "id": "list-comma-and",
+      "input": "5, 6 and 7",
+      "inputHex": "0x352c203620616e642037",
+      "reject": false,
+      "output": [
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    {
+      "id": "list-ampersand",
+      "input": "Seats 5 & 6",
+      "inputHex": "0x5365617473203520262036",
+      "reject": false,
+      "output": [
+        "5",
+        "6"
+      ]
+    },
+    {
+      "id": "list-prefixed-items",
+      "input": "Seat 5, Seat 6",
+      "inputHex": "0x5365617420352c20536561742036",
+      "reject": false,
+      "output": [
+        "5",
+        "6"
+      ]
+    },
+    {
+      "id": "list-and-uppercase",
+      "input": "5 AND 6",
+      "inputHex": "0x3520414e442036",
+      "reject": false,
+      "output": [
+        "5",
+        "6"
+      ]
+    },
+    {
+      "id": "list-and-inside-word",
+      "input": "Candy 5",
+      "inputHex": "0x43616e64792035",
+      "reject": false,
+      "output": [
+        "CANDY 5"
+      ]
+    },
+    {
+      "id": "list-eight",
+      "input": "1,2,3,4,5,6,7,8",
+      "inputHex": "0x312c322c332c342c352c362c372c38",
+      "reject": false,
+      "output": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    {
+      "id": "list-nine-rejected",
+      "input": "1,2,3,4,5,6,7,8,9",
+      "inputHex": "0x312c322c332c342c352c362c372c382c39",
+      "reject": true,
+      "output": []
+    },
+    {
+      "id": "empty-part-rejected",
+      "input": "5,,6",
+      "inputHex": "0x352c2c36",
+      "reject": true,
+      "output": []
+    },
+    {
+      "id": "empty-rejected",
+      "input": "",
+      "inputHex": "0x",
+      "reject": true,
+      "output": []
+    },
+    {
+      "id": "range-span-too-wide-is-one-seat",
+      "input": "Seats 1-9",
+      "inputHex": "0x536561747320312d39",
+      "reject": false,
+      "output": [
+        "1 9"
+      ],
+      "note": "Range needs (second - first) in [1, 7]. Otherwise the text is split as a list and the hyphen collapses to a space inside one seat."
+    },
+    {
+      "id": "range-equal-is-one-seat",
+      "input": "5-5",
+      "inputHex": "0x352d35",
+      "reject": false,
+      "output": [
+        "5 5"
+      ],
+      "note": "Equal bounds are not a range (difference must be >= 1)."
+    },
+    {
+      "id": "range-descending-is-one-seat",
+      "input": "7-5",
+      "inputHex": "0x372d35",
+      "reject": false,
+      "output": [
+        "7 5"
+      ],
+      "note": "Descending bounds are not a range."
+    }
+  ],
+  "canonDate": [
+    {
+      "id": "spec-bullets",
+      "input": "Sat • Jun 13, 2026 • 7:00 PM",
+      "inputHex": "0x53617420e280a2204a756e2031332c203230323620e280a220373a303020504d",
+      "reject": false,
+      "iso": "2026-06-13",
+      "day": 20617
+    },
+    {
+      "id": "spec-weekday-long",
+      "input": "Saturday, 13 June 2026",
+      "inputHex": "0x53617475726461792c203133204a756e652032303236",
+      "reject": false,
+      "iso": "2026-06-13",
+      "day": 20617
+    },
+    {
+      "id": "spec-iso-datetime",
+      "input": "2026-06-13T19:00:00-04:00",
+      "inputHex": "0x323032362d30362d31335431393a30303a30302d30343a3030",
+      "reject": false,
+      "iso": "2026-06-13",
+      "day": 20617
+    },
+    {
+      "id": "spec-no-year",
+      "input": "Jun 13",
+      "inputHex": "0x4a756e203133",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "iso-leading-space",
+      "input": "  2026-06-13",
+      "inputHex": "0x2020323032362d30362d3133",
+      "reject": false,
+      "iso": "2026-06-13",
+      "day": 20617
+    },
+    {
+      "id": "ordinal-after-month",
+      "input": "June 13th, 2026",
+      "inputHex": "0x4a756e6520313374682c2032303236",
+      "reject": false,
+      "iso": "2026-06-13",
+      "day": 20617
+    },
+    {
+      "id": "ordinal-before-month",
+      "input": "13th June 2026",
+      "inputHex": "0x31337468204a756e652032303236",
+      "reject": false,
+      "iso": "2026-06-13",
+      "day": 20617
+    },
+    {
+      "id": "ordinal-2nd",
+      "input": "Mar 2nd 2027",
+      "inputHex": "0x4d617220326e642032303237",
+      "reject": false,
+      "iso": "2027-03-02",
+      "day": 20879
+    },
+    {
+      "id": "abbrev-sept",
+      "input": "Sept 5, 2027",
+      "inputHex": "0x5365707420352c2032303237",
+      "reject": false,
+      "iso": "2027-09-05",
+      "day": 21066
+    },
+    {
+      "id": "abbrev-dec",
+      "input": "Fri Dec 31 2027",
+      "inputHex": "0x467269204465632033312032303237",
+      "reject": false,
+      "iso": "2027-12-31",
+      "day": 21183
+    },
+    {
+      "id": "leap-day",
+      "input": "Feb 29, 2028",
+      "inputHex": "0x4665622032392c2032303238",
+      "reject": false,
+      "iso": "2028-02-29",
+      "day": 21243
+    },
+    {
+      "id": "non-leap-feb-29",
+      "input": "Feb 29, 2027",
+      "inputHex": "0x4665622032392c2032303237",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "iso-invalid-day",
+      "input": "2026-02-30",
+      "inputHex": "0x323032362d30322d3330",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "iso-month-13",
+      "input": "2026-13-01",
+      "inputHex": "0x323032362d31332d3031",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "iso-not-padded",
+      "input": "2026-6-13",
+      "inputHex": "0x323032362d362d3133",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "month-lookalike-rejected",
+      "input": "Maybe 5 2026",
+      "inputHex": "0x4d6179626520352032303236",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "day-zero",
+      "input": "Jun 0, 2026",
+      "inputHex": "0x4a756e20302c2032303236",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "day-32",
+      "input": "Jun 32, 2026",
+      "inputHex": "0x4a756e2033322c2032303236",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "year-before-month-ignored",
+      "input": "2026 Jun 13",
+      "inputHex": "0x32303236204a756e203133",
+      "reject": true,
+      "iso": "",
+      "day": 0
+    },
+    {
+      "id": "epoch",
+      "input": "1970-01-01",
+      "inputHex": "0x313937302d30312d3031",
+      "reject": false,
+      "iso": "1970-01-01",
+      "day": 0
+    },
+    {
+      "id": "day-after-month-wins",
+      "input": "Jun 13 7 2026",
+      "inputHex": "0x4a756e20313320372032303236",
+      "reject": false,
+      "iso": "2026-06-13",
+      "day": 20617
+    }
+  ],
+  "normEmail": [
+    {
+      "id": "spec-display-name",
+      "input": " Jane Doe <Jane.Doe+TM@Gmail.COM> ",
+      "inputHex": "0x204a616e6520446f65203c4a616e652e446f652b544d40476d61696c2e434f4d3e20",
+      "reject": false,
+      "output": "jane.doe+tm@gmail.com",
+      "outputHex": "0x6a616e652e646f652b746d40676d61696c2e636f6d"
+    },
+    {
+      "id": "bare",
+      "input": "Fan@Example.COM",
+      "inputHex": "0x46616e404578616d706c652e434f4d",
+      "reject": false,
+      "output": "fan@example.com",
+      "outputHex": "0x66616e406578616d706c652e636f6d"
+    },
+    {
+      "id": "plus-kept",
+      "input": "Tom+tix@Example.com",
+      "inputHex": "0x546f6d2b746978404578616d706c652e636f6d",
+      "reject": false,
+      "output": "tom+tix@example.com",
+      "outputHex": "0x746f6d2b746978406578616d706c652e636f6d"
+    },
+    {
+      "id": "dots-kept",
+      "input": "t.o.m@example.com",
+      "inputHex": "0x742e6f2e6d406578616d706c652e636f6d",
+      "reject": false,
+      "output": "t.o.m@example.com",
+      "outputHex": "0x742e6f2e6d406578616d706c652e636f6d"
+    },
+    {
+      "id": "last-angle-wins",
+      "input": "<first@x.com> <second@x.com>",
+      "inputHex": "0x3c666972737440782e636f6d3e203c7365636f6e6440782e636f6d3e",
+      "reject": false,
+      "output": "second@x.com",
+      "outputHex": "0x7365636f6e6440782e636f6d"
+    },
+    {
+      "id": "quoted-name",
+      "input": "\"Doe, Jane\" <jane@x.com>",
+      "inputHex": "0x22446f652c204a616e6522203c6a616e6540782e636f6d3e",
+      "reject": false,
+      "output": "jane@x.com",
+      "outputHex": "0x6a616e6540782e636f6d"
+    },
+    {
+      "id": "no-at",
+      "input": "nobody",
+      "inputHex": "0x6e6f626f6479",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "two-at",
+      "input": "a@b@c.com",
+      "inputHex": "0x61406240632e636f6d",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "empty-local",
+      "input": "@x.com",
+      "inputHex": "0x40782e636f6d",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "empty-domain",
+      "input": "a@",
+      "inputHex": "0x6140",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "inner-space",
+      "input": "a b@x.com",
+      "inputHex": "0x61206240782e636f6d",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "unclosed-angle",
+      "input": "Jane <jane@x.com",
+      "inputHex": "0x4a616e65203c6a616e6540782e636f6d",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "non-ascii",
+      "input": "jé@x.com",
+      "inputHex": "0x6ac3a940782e636f6d",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "local-64-ok",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@x.com",
+      "inputHex": "0x6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616140782e636f6d",
+      "reject": false,
+      "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@x.com",
+      "outputHex": "0x6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616140782e636f6d"
+    },
+    {
+      "id": "local-65-rejected",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@x.com",
+      "inputHex": "0x616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616140782e636f6d",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "empty",
+      "input": "",
+      "inputHex": "0x",
+      "reject": true,
+      "output": "",
+      "outputHex": "0x"
+    }
+  ],
+  "maskHint": [
+    {
+      "id": "spec-tm-policy",
+      "email": "jane.doe+tm@gmail.com",
+      "prefix": 1,
+      "suffix": 0,
+      "output": "j*@gmail.com"
+    },
+    {
+      "id": "axs-policy",
+      "email": "fan@example.com",
+      "prefix": 1,
+      "suffix": 0,
+      "output": "f*@example.com"
+    },
+    {
+      "id": "demo-policy",
+      "email": "demo@demo-mail.passvouch.app",
+      "prefix": 1,
+      "suffix": 0,
+      "output": "d*@demo-mail.passvouch.app"
+    },
+    {
+      "id": "short-local-not-masked",
+      "email": "a@x.com",
+      "prefix": 1,
+      "suffix": 0,
+      "output": "a@x.com"
+    },
+    {
+      "id": "two-char-local",
+      "email": "ab@x.com",
+      "prefix": 1,
+      "suffix": 0,
+      "output": "a*@x.com"
+    },
+    {
+      "id": "prefix-and-suffix",
+      "email": "jane@x.com",
+      "prefix": 2,
+      "suffix": 1,
+      "output": "ja*e@x.com"
+    },
+    {
+      "id": "prefix-suffix-exact-length",
+      "email": "abc@x.com",
+      "prefix": 2,
+      "suffix": 1,
+      "output": "abc@x.com"
+    }
+  ],
+  "canonMaskedHint": [
+    {
+      "id": "spec-asterisks",
+      "input": "J*******@Gmail.com",
+      "inputHex": "0x4a2a2a2a2a2a2a2a40476d61696c2e636f6d",
+      "output": "j*@gmail.com",
+      "outputHex": "0x6a2a40676d61696c2e636f6d"
+    },
+    {
+      "id": "bullets-u2022",
+      "input": "J•••••@Gmail.com",
+      "inputHex": "0x4ae280a2e280a2e280a2e280a2e280a240476d61696c2e636f6d",
+      "output": "j*@gmail.com",
+      "outputHex": "0x6a2a40676d61696c2e636f6d"
+    },
+    {
+      "id": "middle-dots-u00b7",
+      "input": "J···@Gmail.com",
+      "inputHex": "0x4ac2b7c2b7c2b740476d61696c2e636f6d",
+      "output": "j*@gmail.com",
+      "outputHex": "0x6a2a40676d61696c2e636f6d"
+    },
+    {
+      "id": "mixed-run",
+      "input": "J*•·*@x.com",
+      "inputHex": "0x4a2ae280a2c2b72a40782e636f6d",
+      "output": "j*@x.com",
+      "outputHex": "0x6a2a40782e636f6d"
+    },
+    {
+      "id": "trim",
+      "input": "  j***@x.com  ",
+      "inputHex": "0x20206a2a2a2a40782e636f6d2020",
+      "output": "j*@x.com",
+      "outputHex": "0x6a2a40782e636f6d"
+    },
+    {
+      "id": "two-runs",
+      "input": "a*b**@x.com",
+      "inputHex": "0x612a622a2a40782e636f6d",
+      "output": "a*b*@x.com",
+      "outputHex": "0x612a622a40782e636f6d"
+    },
+    {
+      "id": "no-mask",
+      "input": "Fan@Example.com",
+      "inputHex": "0x46616e404578616d706c652e636f6d",
+      "output": "fan@example.com",
+      "outputHex": "0x66616e406578616d706c652e636f6d"
+    },
+    {
+      "id": "empty",
+      "input": "",
+      "inputHex": "0x",
+      "output": "",
+      "outputHex": "0x"
+    }
+  ],
+  "nameHint": [
+    {
+      "id": "spec-initial",
+      "input": "Kapui C.",
+      "inputHex": "0x4b6170756920432e",
+      "output": "KAPUI",
+      "outputHex": "0x4b41505549"
+    },
+    {
+      "id": "hyphen",
+      "input": "Jean-Luc Picard",
+      "inputHex": "0x4a65616e2d4c756320506963617264",
+      "output": "JEAN",
+      "outputHex": "0x4a45414e"
+    },
+    {
+      "id": "apostrophe",
+      "input": "O'Brien Jr",
+      "inputHex": "0x4f27427269656e204a72",
+      "output": "OBRIEN",
+      "outputHex": "0x4f425249454e"
+    },
+    {
+      "id": "single",
+      "input": "Madonna",
+      "inputHex": "0x4d61646f6e6e61",
+      "output": "MADONNA",
+      "outputHex": "0x4d41444f4e4e41"
+    },
+    {
+      "id": "empty",
+      "input": "",
+      "inputHex": "0x",
+      "output": "",
+      "outputHex": "0x"
+    },
+    {
+      "id": "only-separators",
+      "input": " - ",
+      "inputHex": "0x202d20",
+      "output": "",
+      "outputHex": "0x"
+    }
+  ],
+  "hashes": [
+    {
+      "id": "spec-ticketmaster",
+      "provider": "TICKETMASTER",
+      "eventName": "Taylor Swift | The Eras Tour",
+      "eventDate": "Sat • Jun 13, 2026 • 7:00 PM",
+      "section": "Sec 112",
+      "row": "Row 05",
+      "seat": "Seat 7",
+      "eventKeyPreimage": "TICKETMASTER|TAYLOR SWIFT THE ERAS TOUR|2026-06-13",
+      "seatPreimage": "TICKETMASTER|TAYLOR SWIFT THE ERAS TOUR|2026-06-13|112|5|7",
+      "eventKeyHash": "0x4f16c1cc786ada3ac65db95d62967201b83debd439878382fe3cb9743d89ba63",
+      "seatHash": "0x2eddaf21d3935865675b6a88c5424172326c39c0ce6bf7c148a1ccb7c7b2d0ac"
+    },
+    {
+      "id": "axs",
+      "provider": "AXS",
+      "eventName": "Rock &amp;  Roll Hall",
+      "eventDate": "2026-09-01T20:00:00Z",
+      "section": "FLR A",
+      "row": "Row 12",
+      "seat": "Seat 003",
+      "eventKeyPreimage": "AXS|ROCK ROLL HALL|2026-09-01",
+      "seatPreimage": "AXS|ROCK ROLL HALL|2026-09-01|FLR A|12|3",
+      "eventKeyHash": "0xfb1a342a19256dfc14919260d09f5c0d3d1739b0380eabdeac83ece11d59f66a",
+      "seatHash": "0x7be093149832cc0f67c34edec7e6c2570cfcb2cf08976d96e623164b2e102a54"
+    },
+    {
+      "id": "demo",
+      "provider": "DEMO",
+      "eventName": "Demo Night",
+      "eventDate": "Saturday, 13 June 2026",
+      "section": "Section 1",
+      "row": "Row A",
+      "seat": "Seat 1",
+      "eventKeyPreimage": "DEMO|DEMO NIGHT|2026-06-13",
+      "seatPreimage": "DEMO|DEMO NIGHT|2026-06-13|1|A|1",
+      "eventKeyHash": "0xd7f417a0c01f31d50f70dc7baf483d5ec53d37812610a0893ac9727d8af7e98e",
+      "seatHash": "0x40f725664161ad9ba3b7eb2fde782921a3d7aef91ca86479a0eb5daa6849bcbe"
+    }
+  ],
+  "emailHashes": [
+    {
+      "id": "spec-owner",
+      "raw": " Jane Doe <Jane.Doe+TM@Gmail.COM> ",
+      "normalized": "jane.doe+tm@gmail.com",
+      "emailHash": "0x5a294d54ca923e85e8764750d3ecfadcae7021b8c8ed7779358f2080a3ec1860"
+    },
+    {
+      "id": "buyer",
+      "raw": "Buyer@Example.com",
+      "normalized": "buyer@example.com",
+      "emailHash": "0x0ceacfd3e981201524c1e80c311849e9e5066692e9beeade737a0f4b3e315251"
+    }
+  ],
+  "maskedHashes": [
+    {
+      "id": "spec-masked",
+      "raw": "J*******@Gmail.com",
+      "canonical": "j*@gmail.com",
+      "recipientHintHash": "0x5ee0c04b429ab883c7f9fe86b545326515b1e93b34facb2ff233905e5887e542"
+    },
+    {
+      "id": "bullets",
+      "raw": "J•••@Gmail.com",
+      "canonical": "j*@gmail.com",
+      "recipientHintHash": "0x5ee0c04b429ab883c7f9fe86b545326515b1e93b34facb2ff233905e5887e542"
+    }
+  ],
+  "nameHashes": [
+    {
+      "id": "spec-name",
+      "raw": "Kapui C.",
+      "canonical": "KAPUI",
+      "nameHintHash": "0x7ed0c481bd7ec902d8ee0db1a2b8b05d43d3afd9e6a2a9db0324b0c6c22db2ba"
+    }
+  ],
+  "derived": {
+    "chainId": 84532,
+    "escrow": "0x1111111111111111111111111111111111111111",
+    "seller": "0x2222222222222222222222222222222222222222",
+    "ref": "0x6162636465666768696a6b6c6d6e6f7071727374750000000000000000000000",
+    "refText": "abcdefghijklmnopqrstu",
+    "seatHash": "0x2eddaf21d3935865675b6a88c5424172326c39c0ce6bf7c148a1ccb7c7b2d0ac",
+    "ownerEmailHash": "0x5a294d54ca923e85e8764750d3ecfadcae7021b8c8ed7779358f2080a3ec1860",
+    "buyerEmailHash": "0x0ceacfd3e981201524c1e80c311849e9e5066692e9beeade737a0f4b3e315251",
+    "emailNullifier": "0xedd5ddc04437dce33b045c8c19576521bc4380ac5d984a6e86e553fa43fdbf3f",
+    "domains": {
+      "LISTING_DOMAIN": "0x5fd828820f5a541e0f3f95b4de0b7d928e08bb5fe1ec0d15e27b19efd64caf35",
+      "ACCEPT_DOMAIN": "0x2c993c2f7cf62a7af1c5a2089d9696dd2e367e2ad46ce4847e04869713839b9b",
+      "BUYER_EMAIL_DOMAIN": "0x04bdbda7bff6eefb7c0d1c17820069f12820632a7c846746198410cf01cb55ec",
+      "DEAL_ID_DOMAIN": "0x22d0bf241f3d915da714d646e887d543faaa8ac0adc9ba886f4fdd1b45e7e0f5"
+    },
+    "dealId": "0x15fe1a1cad0c84a2e7b1dbe07e19c5595eaa9dbad18b60e9f06229e5be50cec5",
+    "listingNullifier": "0xa4aa2f02647fa6518cc3ab0083492da5062fda4c72da64aa0cd8bea37d35043e",
+    "acceptNullifier": "0xcf085acc9a1615c32b26267798682921fdc6c8e85230c3f3754dcc75fd542878",
+    "buyerEmailCommitment": "0x942e01cce363c49a0e6fe857e7d89fb46fdc070908c0339867df81dc11621f8c"
+  }
+}

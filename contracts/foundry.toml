@@ -9,6 +9,7 @@ evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
 via_ir = false
+fs_permissions = [{ access = "read", path = "./test/vectors" }, { access = "read-write", path = "./deployments" }]
 remappings = [
   "forge-std/=lib/forge-std/src/",
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
@@ -16,3 +17,22 @@ remappings = [
 
 [fuzz]
 runs = 256
+
+[lint]
+# Style-level lints that fire on intentional patterns: byte-level parsing in CanonicalTicket (typecasts proven by
+# range checks, zero-initialised counters, early reverts in scans), spec-mandated `abi.encodePacked` preimages whose
+# fields never contain `|` (spec §1.5), deadline comparisons against `block.timestamp`, and the Hinnant date algorithm.
+exclude_lints = [
+  "unsafe-typecast",
+  "uninitialized-local",
+  "require-revert-in-loop",
+  "block-timestamp",
+  "divide-before-multiply",
+  "encode-packed-collision",
+  "environment-read-across-mutation",
+]
+
+[invariant]
+runs = 128
+depth = 128
+fail_on_revert = false
