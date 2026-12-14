@@ -44,7 +44,7 @@ export function SeatPicker({
           <Radio.Root
             key={seat.index}
             className={cn(
-              "pv-focus pv-press flex min-h-14 items-center justify-between gap-3 rounded-[18px] border-[1.5px] border-pv-edge bg-pv-white px-4 text-start data-[checked]:border-pv-ink data-[checked]:bg-pv-ink data-[checked]:text-pv-paper aria-disabled:opacity-55",
+              "pv-focus pv-press flex min-h-14 items-center justify-between gap-3 rounded-pv-control border-[1.5px] border-pv-edge bg-pv-white px-4 text-start data-[checked]:border-pv-ink data-[checked]:bg-pv-ink data-[checked]:text-pv-paper aria-disabled:opacity-55",
             )}
             disabled={seat.alreadyListed}
             value={String(seat.index)}
@@ -110,7 +110,7 @@ export function PriceField({
               value={value}
             />
           }
-          className="pv-focus pv-tnum rounded-pv-round border-pv-edge bg-pv-white placeholder:text-pv-muted aria-[invalid=true]:border-pv-action h-[58px] w-full border-[1.5px] ps-11 pe-5 text-[22px] font-bold tracking-[-0.03em] outline-none"
+          className="pv-focus pv-tnum rounded-pv-control border-pv-edge bg-pv-white placeholder:text-pv-muted aria-[invalid=true]:border-pv-action h-[58px] w-full border-[1.5px] ps-11 pe-5 text-[22px] font-bold tracking-[-0.03em] outline-none"
         />
       </div>
       <Field.Error
@@ -121,15 +121,19 @@ export function PriceField({
       </Field.Error>
       {money ? (
         <dl className="text-pv-note flex flex-col gap-1">
-          <div className="flex justify-between gap-4">
-            <dt className="text-pv-muted">Est. on StubHub</dt>
+          <div className="text-pv-muted flex justify-between gap-4">
+            <dt>Est. on StubHub</dt>
             <dd className="pv-tnum m-0 font-bold">
               {formatDollars(money.priceCents + money.comparisonFeeCents)}
             </dd>
           </div>
           <div className="text-pv-fern flex justify-between gap-4">
-            <dt>Buyer saves</dt>
+            <dt>Estimated buyer savings</dt>
             <dd className="pv-tnum m-0 font-bold">~{formatDollars(money.comparisonFeeCents)}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-pv-muted">Seller fee (1%)</dt>
+            <dd className="pv-tnum font-bold">{formatDollars(money.feeCents)}</dd>
           </div>
           <div className="border-pv-line text-pv-body flex justify-between gap-4 border-t pt-2 font-bold">
             <dt>You receive</dt>

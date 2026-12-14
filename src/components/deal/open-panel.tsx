@@ -2,11 +2,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { Lock, ShieldCheck, User } from "lucide-react";
 import { useState } from "react";
 
-import { CheckoutDialog } from "~/components/deal/checkout";
+import { Checkout } from "~/components/deal/checkout";
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { Button } from "~/components/ui/button";
 import { useViewerId } from "~/lib/auth";
-import { pluralize } from "~/lib/format";
+import { pluralize, ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import type { DealViewT } from "~/shared/schemas";
 
@@ -32,25 +32,42 @@ export function OpenPanel({ deal, fund, startInCheckout }: OpenPanelProps) {
     setCheckout(true);
   }
 
+  if (checkout && viewerId !== null)
+    return <Checkout deal={deal} fund={fund} onBack={() => setCheckout(false)} />;
   return (
-    <div className="flex flex-col gap-6 pb-28 md:pb-0">
-      <SellerLine completed={deal.sellerCompletedSwaps} name={deal.sellerFirstName} />
-      <div className="flex flex-col gap-2">
-        <p className="pv-tnum text-[56px] leading-none font-extrabold tracking-[-0.06em]">
-          {price}
+    <div className="flex flex-col gap-5 @min-[920px]/flow:gap-6">
+      <div className="sr-only flex-col gap-3 @min-[920px]/flow:not-sr-only @min-[920px]/flow:flex">
+        <p className="font-pv-mono text-pv-action text-xs font-semibold tracking-[0.12em] uppercase">
+          One seat / {ticketProvider(deal.ticket.provider)}
         </p>
-        <p className="text-pv-body text-pv-muted">All in. No buyer fee.</p>
-        <p className="pv-tnum text-pv-note text-pv-fern font-semibold">
-          Est. {formatDollars(deal.money.priceCents + deal.money.comparisonFeeCents)} on StubHub,
-          save ~{formatDollars(deal.money.comparisonFeeCents)}
+        <h1 className="text-[42px] leading-[1.06] font-extrabold tracking-[-0.035em]">
+          Review your ticket
+        </h1>
+      </div>
+      <SellerLine completed={deal.sellerCompletedSwaps} name={deal.sellerFirstName} />
+      <div className="border-pv-line flex flex-col gap-2 @min-[920px]/flow:border-t @min-[920px]/flow:pt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="text-[46px] leading-none font-extrabold tracking-[-0.05em] @min-[920px]/flow:text-[58px]">
+            {price}
+          </p>
+          <p className="text-pv-note font-bold">All in, $0 buyer fee</p>
+        </div>
+        <div className="text-pv-muted flex flex-wrap justify-between gap-x-3 font-semibold">
+          <span>
+            Est. {formatDollars(deal.money.priceCents + deal.money.comparisonFeeCents)} on StubHub
+          </span>
+          <span className="text-pv-fern">Save ~{formatDollars(deal.money.comparisonFeeCents)}</span>
+        </div>
+        <p className="text-pv-small text-pv-muted">
+          This estimate assumes a 30% fee. Actual fees vary.
         </p>
       </div>
-      <p className="bg-pv-mint text-pv-note text-pv-ink flex items-start gap-3 rounded-[18px] p-4 font-semibold">
-        <ShieldCheck aria-hidden className="text-pv-fern mt-0.5 size-5 shrink-0" />
-        Your payment is held. If the ticket doesn't arrive or the seat is wrong, you get a full
-        refund.
+      <p className="bg-pv-mint text-pv-note order-4 flex items-start gap-3 rounded-[14px] p-4 @min-[920px]/flow:order-none">
+        <ShieldCheck aria-hidden className="text-pv-fern size-5 shrink-0" />
+        Your payment stays on hold until the seat is verified, and refunds in full if the transfer
+        window expires.
       </p>
-      <div className="border-pv-line bg-pv-paper/95 pb-safe-or-4 fixed inset-x-0 bottom-0 z-30 border-t p-4 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:pb-0 md:backdrop-blur-none">
+      <div className="bg-pv-white py-2 max-[919px]:sticky max-[919px]:top-0 max-[919px]:z-10 [@media(max-height:500px)]:static">
         <Button
           className="w-full"
           icon={<Lock aria-hidden className="size-[19px]" />}
@@ -59,16 +76,16 @@ export function OpenPanel({ deal, fund, startInCheckout }: OpenPanelProps) {
           Buy safely for {price}
         </Button>
       </div>
-      {viewerId === null ? null : (
-        <CheckoutDialog deal={deal} fund={fund} onOpenChange={setCheckout} open={checkout} />
-      )}
+      <p className="text-pv-note text-pv-muted order-5">
+        We'll ask for your ticket account email before you pay.
+      </p>
     </div>
   );
 }
 
 function SellerLine({ name, completed }: { name: string; completed: number }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="order-3 flex items-center gap-3 @min-[920px]/flow:order-none">
       <span className="bg-pv-peach text-pv-action grid size-12 shrink-0 place-items-center rounded-full">
         <User aria-hidden className="size-6" />
       </span>

@@ -6,7 +6,7 @@ export function LogoMark({ className }: { className?: string }) {
     <svg aria-hidden className={cn("size-[26px]", className)} fill="none" viewBox="0 0 32 28">
       <path
         d="M4.2 5.6 27.8 2.4c.9-.1 1.7.5 1.8 1.4l.5 4a3 3 0 0 0 .1 5.9l.5 4.1c.1.9-.5 1.7-1.4 1.8L4.3 22.6c-.9.1-1.7-.5-1.8-1.4l-.5-4a3 3 0 0 0-.1-5.9L1.4 7.4c-.1-.9.5-1.7 1.4-1.8Z"
-        fill="var(--poppy)"
+        fill="var(--bo-flash)"
       />
       <path
         d="m10 13.6 4.1 4.3 8-9.1"
@@ -40,18 +40,6 @@ export function TicketGlyph({ className }: { className?: string }) {
   );
 }
 
-export function Sparkle({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      className={cn("pointer-events-none size-8", className)}
-      viewBox="-20 -20 40 40"
-    >
-      <path d="M0 -20Q1 -1 20 0Q1 1 0 20Q-1 1 -20 0Q-1 -1 0 -20" fill="currentColor" />
-    </svg>
-  );
-}
-
 /** Round stamp with a check, used on the completion screen. */
 export function SealCheck({ className }: { className?: string }) {
   return (
@@ -63,7 +51,7 @@ export function SealCheck({ className }: { className?: string }) {
       <path
         d="m29 45 11 11.5 20-23"
         fill="none"
-        stroke="var(--on-fern)"
+        stroke="var(--bo-panel)"
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeWidth="7"
@@ -74,7 +62,7 @@ export function SealCheck({ className }: { className?: string }) {
 
 export function VerifiedBadge({ className }: { className?: string }) {
   return (
-    <svg aria-hidden className={cn("size-5 shrink-0 text-pv-fern", className)} viewBox="0 0 24 24">
+    <svg aria-hidden className={cn("size-5 shrink-0", className)} viewBox="0 0 24 24">
       <path
         d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3 1 3-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3-2.6-1.9 1-3-1-3 2.6-1.9 1-3 3.2.1L12 1.5Z"
         fill="currentColor"
@@ -82,7 +70,7 @@ export function VerifiedBadge({ className }: { className?: string }) {
       <path
         d="m7.8 12.2 3 3.1 5.5-6.2"
         fill="none"
-        stroke="var(--on-fern)"
+        stroke="var(--bo-plate)"
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeWidth="2.2"

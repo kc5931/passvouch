@@ -41,7 +41,7 @@ export function PersonaChoices({ onSignedIn, size = "large" }: PersonaChoicesPro
         onClick={() => choose("seller")}
         variant="peach"
       >
-        {size === "large" ? "Demo Seller (Sam)" : "Switch to Sam Seller"}
+        {size === "large" ? "Sell as Sam" : "Switch to Sam Seller"}
       </Button>
       <Button
         aria-pressed={size === "compact" ? current === "buyer" : undefined}
@@ -52,7 +52,7 @@ export function PersonaChoices({ onSignedIn, size = "large" }: PersonaChoicesPro
         onClick={() => choose("buyer")}
         variant="mint"
       >
-        {size === "large" ? "Demo Buyer (Bea)" : "Switch to Bea Buyer"}
+        {size === "large" ? "Buy as Bea" : "Switch to Bea Buyer"}
       </Button>
     </div>
   );

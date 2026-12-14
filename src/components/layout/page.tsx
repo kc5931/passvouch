@@ -8,10 +8,8 @@ import { useMe } from "~/lib/auth";
 import { cn } from "~/lib/utils";
 
 const WIDTH = {
-  wide: "max-w-[1152px]",
+  wide: "max-w-[1208px]",
   narrow: "max-w-[940px]",
-  form: "max-w-[460px]",
-  task: "max-w-[1216px]",
 } as const;
 
 export function Page({
@@ -28,14 +26,66 @@ export function Page({
   );
 }
 
-/** Two columns of a transaction page. Stacks below 900px of usable width, keeping the mobile order. */
-export function TaskLayout({ pass, panel }: { pass: ReactNode; panel: ReactNode }) {
+export function TaskLayout({
+  pass,
+  panel,
+  artRight = false,
+  compact = false,
+  poster = false,
+}: {
+  pass: ReactNode;
+  panel: ReactNode;
+  artRight?: boolean;
+  compact?: boolean;
+  poster?: boolean;
+}) {
   return (
-    <div className="pv-container mx-auto w-full max-w-[1216px] px-5 md:px-6">
-      <div className="flex min-h-[min(732px,calc(100dvh-164px))] flex-col justify-center gap-8 py-8 @[900px]:grid @[900px]:grid-cols-[minmax(0,458px)_minmax(0,448px)] @[900px]:items-center @[900px]:justify-center @[900px]:gap-x-[clamp(40px,8vw,124px)] @[900px]:py-12">
-        <div className="min-w-0">{pass}</div>
-        <div className="min-w-0">{panel}</div>
+    <div className="@container/flow mx-auto w-full max-w-[1152px] px-3 py-5 sm:px-6 md:py-12">
+      <div className="bg-pv-white border-pv-line grid grid-cols-1 overflow-clip rounded-[24px] border @min-[920px]/flow:min-h-[630px] @min-[920px]/flow:grid-cols-2">
+        <div
+          className={cn(
+            "relative isolate flex min-w-0 items-center justify-center bg-(--bo-red)",
+            artRight && "order-last",
+            compact && "bg-(--bo-stage)",
+            compact && "hidden @min-[920px]/flow:flex",
+            !poster && "px-4 py-5 @min-[920px]/flow:px-10 @min-[920px]/flow:py-12",
+          )}
+        >
+          <Arena quiet={compact} />
+          {poster ? (
+            pass
+          ) : (
+            <div className="w-full max-w-[302px] @min-[920px]/flow:max-w-[400px]">{pass}</div>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col justify-center px-5 py-[26px] [overflow-wrap:anywhere] @min-[920px]/flow:px-12 @min-[920px]/flow:py-11">
+          {panel}
+        </div>
       </div>
+    </div>
+  );
+}
+
+export function Arena({ quiet = false }: { quiet?: boolean }) {
+  return (
+    <img
+      alt=""
+      className={cn(
+        "absolute inset-0 -z-10 size-full object-cover",
+        quiet && "opacity-[0.14] mix-blend-luminosity",
+      )}
+      src="/images/arena-graded.jpg"
+    />
+  );
+}
+
+export function Poster({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="text-pv-cream flex min-h-60 w-full flex-col justify-end gap-4 self-stretch bg-linear-to-t from-black/85 via-black/50 to-transparent p-7 @min-[920px]/flow:p-12">
+      <p className="font-pv-mono text-xs font-semibold tracking-[0.14em] uppercase">{label}</p>
+      <p className="font-pv-serif text-[38px] leading-[1.04] font-[560] tracking-[-0.04em] text-balance italic @min-[920px]/flow:text-[60px]">
+        {children}
+      </p>
     </div>
   );
 }

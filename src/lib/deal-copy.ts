@@ -3,8 +3,6 @@ import type { DealViewT } from "~/shared/schemas";
 
 type Role = DealViewT["viewerRole"];
 
-export type TagTone = "action" | "fern" | "muted" | "peach" | "gold";
-
 export const TERMINAL_STATUSES: readonly DealStatus[] = ["released", "refunded", "cancelled"];
 export const ACTIVE_TRACKER_STATUSES: readonly DealStatus[] = [
   "funded",
@@ -23,42 +21,39 @@ export function isTracking(status: DealStatus): boolean {
 }
 
 /** Short status text for lists and tags. Never color alone. */
-export function statusTag(status: DealStatus, role: Role): { label: string; tone: TagTone } {
+export function statusTag(status: DealStatus, role: Role): string {
   switch (status) {
     case "pending_open":
-      return { label: "Preparing", tone: "muted" };
+      return "Preparing";
     case "open":
-      return { label: "Open", tone: "fern" };
+      return "Open";
     case "reserved":
-      return { label: "Checking out", tone: "gold" };
+      return "Checking out";
     case "funded":
-      return role === "seller"
-        ? { label: "Send the ticket", tone: "action" }
-        : { label: "Payment held", tone: "action" };
+      return role === "seller" ? "Send the ticket" : "Payment held";
     case "transferred":
-      return { label: "Transferring", tone: "action" };
+      return "Transferring";
     case "refundable":
-      return { label: "Refund available", tone: "gold" };
+      return "Refund available";
     case "claim_pending":
-      return { label: "Checking email", tone: "action" };
+      return "Checking email";
     case "claim_finalizable":
-      return { label: "Ready to finish", tone: "gold" };
+      return "Ready to finish";
     case "released":
-      return { label: "Complete", tone: "fern" };
+      return "Complete";
     case "refunded":
-      return { label: "Refunded", tone: "muted" };
+      return "Refunded";
     case "cancelled":
-      return { label: "Cancelled", tone: "muted" };
+      return "Cancelled";
     default:
-      return { label: "Open", tone: "muted" };
+      return "Open";
   }
 }
 
-/** `Buying, Seat 7` or `Sold, Seat 9`. */
-export function roleLine(status: DealStatus, role: Role, seat: string): string {
-  const done = status === "released";
-  const verb = role === "seller" ? (done ? "Sold" : "Selling") : done ? "Bought" : "Buying";
-  return `${role === "visitor" ? "Viewing" : verb}, Seat ${seat}`;
+export function roleLabel(status: DealStatus, role: Role): string {
+  if (role === "visitor") return "Viewing";
+  if (role === "seller") return status === "released" ? "Sold" : "Selling";
+  return status === "released" ? "Bought" : "Buying";
 }
 
 /** Why a deal ended, in plain words. Only seat_mismatch_proven may mention the seat. */
@@ -69,7 +64,7 @@ export function resolutionCopy(
 ): string {
   switch (reason) {
     case "buyer_confirmed":
-      return "The buyer confirmed the tickets arrived.";
+      return "The buyer confirmed the ticket arrived.";
     case "claim_finalized":
       return "The review period ended with no problems reported.";
     case "seat_mismatch_proven":

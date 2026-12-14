@@ -32,29 +32,23 @@ export function useNow(intervalMs = 1000): number {
   return now;
 }
 
-/**
- * Remaining time recomputed from UTC instants on each render. `onElapsed` fires once per `endIso`
- * so the owner can refetch. The clock never changes money state by itself.
- */
-export function useCountdown(
-  startIso: string | null,
-  endIso: string | null,
-  onElapsed?: () => void,
-): Countdown | null {
-  const nowMs = useNow();
-  const firedFor = useRef<string | null>(null);
-  const endMs = endIso === null ? null : instantMs(endIso);
-  const startMs = startIso === null ? null : instantMs(startIso);
-  const elapsed = endMs !== null && nowMs >= endMs;
-
-  useEffect(() => {
-    if (!elapsed || endIso === null || firedFor.current === endIso) return;
-    firedFor.current = endIso;
-    onElapsed?.();
-  }, [elapsed, endIso, onElapsed]);
-
-  if (endMs === null || startMs === null || endMs <= startMs) return null;
+export function countdownAt(startMs: number, endMs: number, nowMs: number): Countdown | null {
+  if (endMs <= startMs) return null;
   const remainingMs = Math.max(0, endMs - nowMs);
-  const fraction = Math.min(1, Math.max(0, (endMs - nowMs) / (endMs - startMs)));
-  return { nowMs, remainingMs, fraction, elapsed };
+  return {
+    nowMs,
+    remainingMs,
+    fraction: Math.min(1, remainingMs / (endMs - startMs)),
+    elapsed: remainingMs === 0,
+  };
+}
+
+/** Refresh each crossed boundary, even when the next interval has already replaced the old one. */
+export function useDeadlineRefresh(deadline: string | null, nowMs: number, onElapsed: () => void) {
+  const firedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!deadline || nowMs < instantMs(deadline) || firedFor.current === deadline) return;
+    firedFor.current = deadline;
+    onElapsed();
+  }, [deadline, nowMs, onElapsed]);
 }

@@ -1,15 +1,15 @@
-export type PrintInk = "green" | "blue" | "red" | "plum";
-
-const INKS: readonly PrintInk[] = ["green", "blue", "red", "plum"];
+const INKS = ["blue", "fir", "rust", "violet", "rose"] as const;
+export type PrintInk = (typeof INKS)[number];
 
 /** Curated sample art direction, by normalized artist name. Every other event uses the hash. */
 const CURATED: readonly { prefix: string; ink: PrintInk; short: string }[] = [
-  { prefix: "clairo", ink: "green", short: "Clairo" },
-  { prefix: "mitski", ink: "green", short: "Mitski" },
+  { prefix: "passvouch demo night", ink: "blue", short: "Demo Night" },
+  { prefix: "demo night", ink: "blue", short: "Demo Night" },
+  { prefix: "mitski", ink: "fir", short: "Mitski" },
   { prefix: "lorde", ink: "blue", short: "Lorde" },
-  { prefix: "sza", ink: "blue", short: "SZA" },
-  { prefix: "omar apollo", ink: "red", short: "Omar" },
-  { prefix: "rina sawayama", ink: "plum", short: "Rina" },
+  { prefix: "sza", ink: "rose", short: "SZA" },
+  { prefix: "omar apollo", ink: "rust", short: "Omar Apollo" },
+  { prefix: "rina sawayama", ink: "violet", short: "Rina" },
 ];
 
 export function normalizeEventName(name: string): string {
@@ -38,7 +38,6 @@ function curatedFor(eventName: string) {
 
 export interface PrintSpec {
   ink: PrintInk;
-  rotation: number;
   title: string;
   titleSize: number;
 }
@@ -52,10 +51,10 @@ function graphemes(text: string): string[] {
 const TITLE_WIDTH_LIMIT = 44;
 const TITLE_EM_WIDTH = 0.46;
 
-/** Starts at 14cqw, drops to 8cqw, then falls back to at most three initials. */
+/** Starts at 16cqw, drops to 8cqw, then falls back to at most three initials. */
 export function fitPrintTitle(name: string): { title: string; titleSize: number } {
   const length = graphemes(name).length;
-  for (const size of [14, 8])
+  for (const size of [16, 8])
     if (length * TITLE_EM_WIDTH * size <= TITLE_WIDTH_LIMIT)
       return { title: name, titleSize: size };
   const initials = name
@@ -64,7 +63,7 @@ export function fitPrintTitle(name: string): { title: string; titleSize: number 
     .map((word) => graphemes(word)[0] ?? "")
     .slice(0, 3)
     .join("");
-  return { title: initials || (graphemes(name)[0] ?? ""), titleSize: 14 };
+  return { title: initials || (graphemes(name)[0] ?? ""), titleSize: 16 };
 }
 
 export function printSpec(eventName: string, isoDate: string, venue: string | null): PrintSpec {
@@ -72,8 +71,7 @@ export function printSpec(eventName: string, isoDate: string, venue: string | nu
   const curated = curatedFor(eventName);
   const shortName = curated?.short ?? (eventName.split(":")[0]?.trim() || eventName);
   return {
-    ink: curated?.ink ?? INKS[hash % 4] ?? "green",
-    rotation: curated ? 0 : ((hash >>> 8) % 31) - 15,
+    ink: curated?.ink ?? INKS[hash % INKS.length]!,
     ...fitPrintTitle(shortName),
   };
 }
@@ -87,24 +85,10 @@ export const PHOTO_CREDIT = {
   licenseHref: "https://creativecommons.org/licenses/by/2.0/",
 };
 
-export interface RosetteEllipse {
-  rx: number;
-  ry: number;
-  rotate: number;
+export function rosette(ink: PrintInk) {
+  return Array.from({ length: 42 }, (_, index) => ({
+    rx: ink === "violet" ? 94 : 136 - 1.8 * index,
+    ry: ink === "blue" ? 39 + 0.25 * index : { fir: 66, rust: 25, violet: 27, rose: 116 }[ink],
+    rotate: 3.6 * index,
+  }));
 }
-
-/** 29 nested ellipses, `i` from 0 through 28. */
-export const ROSETTE: readonly RosetteEllipse[] = Array.from({ length: 29 }, (_, index) => ({
-  rx: 113 - 1.85 * index,
-  ry: 47 - 0.5 * index,
-  rotate: 6.2 * index,
-}));
-
-export const SPARKLE_PATH = "M0 -20Q1 -1 20 0Q1 1 0 20Q-1 1 -20 0Q-1 -1 0 -20";
-
-export const SPARKLES: readonly { x: number; y: number; scale: number }[] = [
-  { x: 321, y: 109, scale: 1.7 },
-  { x: 226, y: 31, scale: 0.55 },
-  { x: 47, y: 143, scale: 0.48 },
-  { x: 190, y: 163, scale: 0.38 },
-];

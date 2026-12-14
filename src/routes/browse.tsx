@@ -5,12 +5,13 @@ import { Search, X } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useEffect, useRef, useState } from "react";
 
-import { EmptyNotice, Page } from "~/components/layout/page";
+import { Board, BuyerGuide, SellInvite } from "~/components/layout/board";
+import { EmptyNotice } from "~/components/layout/page";
 import { ListingCard } from "~/components/ticket/cards";
 import { Button, buttonStyles } from "~/components/ui/button";
 import { PillGroup } from "~/components/ui/pills";
 import { SortSelect } from "~/components/ui/select";
-import { InlineError, LiveStatus, PageTitle, Skeleton } from "~/components/ui/status";
+import { InlineError, LiveStatus, Skeleton } from "~/components/ui/status";
 import { useDemoMode } from "~/lib/auth";
 import { pluralize } from "~/lib/format";
 import { isBrowser, publicDealsQuery } from "~/lib/queries";
@@ -90,13 +91,16 @@ function BrowsePage() {
   ] as const;
 
   return (
-    <Page className="pv-container flex flex-col gap-6 py-8 md:py-12">
-      <div className="flex flex-col gap-2">
-        <PageTitle>Open Swaps</PageTitle>
-        <p className="text-pv-lead text-pv-muted">
-          The price you see is the price you pay. No buyer fees.
-        </p>
-      </div>
+    <Board
+      title="Open Swaps"
+      description="Verified single-seat listings with zero buyer fees"
+      rail={
+        <>
+          <BuyerGuide />
+          <SellInvite />
+        </>
+      }
+    >
       <SearchField
         inputRef={searchRef}
         onCommit={(value) => void setParams({ q: value || null })}
@@ -104,6 +108,7 @@ function BrowsePage() {
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PillGroup
+          variant="segmented"
           label="Provider"
           onValueChange={(next) =>
             void setParams({ provider: next === "all" ? null : toProvider(next) })
@@ -130,7 +135,7 @@ function BrowsePage() {
         onRetry={() => void feed.refetch()}
         refreshing={feed.isFetching}
       />
-    </Page>
+    </Board>
   );
 }
 
@@ -168,7 +173,7 @@ function SearchField({
         ref={inputRef}
         aria-label="Search by event or venue"
         autoComplete="off"
-        className="pv-focus rounded-pv-round border-pv-edge bg-pv-white text-pv-ink placeholder:text-pv-muted h-[54px] w-full border-[1.5px] ps-13 pe-14 text-[16px] font-medium tracking-[-0.02em] outline-none"
+        className="pv-focus rounded-pv-control border-pv-edge bg-pv-white text-pv-ink placeholder:text-pv-muted h-[54px] w-full border-[1.5px] ps-13 pe-14 text-[16px] font-medium tracking-[-0.02em] outline-none"
         enterKeyHint="search"
         maxLength={MAX_QUERY}
         onChange={(event) => setDraft(event.target.value)}
@@ -179,7 +184,7 @@ function SearchField({
       {draft ? (
         <button
           aria-label="Clear search"
-          className="pv-focus pv-hit rounded-pv-round text-pv-muted hover:text-pv-ink absolute end-2 grid size-9 place-items-center"
+          className="pv-focus pv-hit rounded-pv-control text-pv-muted hover:text-pv-ink absolute end-2 grid size-9 place-items-center"
           onClick={() => {
             setDraft("");
             inputRef.current?.focus();
@@ -206,9 +211,9 @@ interface ResultsProps {
 function Results({ items, loading, failed, filtered, refreshing, onClear, onRetry }: ResultsProps) {
   if (loading)
     return (
-      <div aria-busy className="grid gap-5 @[620px]:grid-cols-2 @[980px]:grid-cols-3">
+      <div aria-busy className="grid gap-5">
         {[0, 1, 2].map((slot) => (
-          <Skeleton key={slot} className="h-[372px] rounded-[24px]" />
+          <Skeleton key={slot} className="rounded-pv-pass h-28" />
         ))}
       </div>
     );
@@ -246,12 +251,10 @@ function Results({ items, loading, failed, filtered, refreshing, onClear, onRetr
   return (
     <ul
       aria-busy={refreshing || undefined}
-      className="grid gap-5 transition-opacity duration-150 aria-busy:opacity-70 motion-reduce:transition-none @[620px]:grid-cols-2 @[980px]:grid-cols-3"
+      className="transition-opacity duration-150 aria-busy:opacity-70 motion-reduce:transition-none"
     >
       {items.map((deal) => (
-        <li key={deal.id}>
-          <ListingCard deal={deal} />
-        </li>
+        <ListingCard deal={deal} featured={items.length === 1} key={deal.id} />
       ))}
     </ul>
   );

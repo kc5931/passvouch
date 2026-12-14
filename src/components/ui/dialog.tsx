@@ -11,7 +11,7 @@ const BACKDROP =
 
 const POPUP = cn(
   "pv-focus fixed z-50 flex flex-col gap-4 bg-pv-paper p-6 text-pv-ink shadow-2xl outline-none",
-  "inset-x-0 bottom-0 max-h-[calc(100dvh-24px)] overflow-y-auto rounded-t-[28px] pb-safe-or-6",
+  "inset-x-0 bottom-0 max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-t-[28px] pb-safe-or-6",
   "origin-bottom transition-[transform,opacity] duration-[120ms] ease-pv-out data-[starting-style]:translate-y-6 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-6 data-[ending-style]:opacity-0 data-[starting-style]:duration-[180ms]",
   "md:inset-auto md:start-1/2 md:top-1/2 md:w-[min(480px,calc(100vw-32px))] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] md:pb-6",
   "md:origin-center md:data-[starting-style]:translate-y-[-50%] md:data-[starting-style]:scale-95 md:data-[ending-style]:translate-y-[-50%] md:data-[ending-style]:scale-95",
@@ -38,7 +38,7 @@ export function Modal({ open, onOpenChange, title, description, children }: Moda
         <Dialog.Popup className={POPUP}>
           <Dialog.Close
             aria-label="Close"
-            className="pv-focus pv-hit pv-press text-pv-muted hover:bg-pv-ink/5 absolute end-4 top-4 inline-flex size-9 items-center justify-center rounded-full"
+            className="pv-focus pv-hit pv-press text-pv-muted hover:bg-pv-ink/5 rounded-pv-control absolute end-4 top-4 inline-flex size-9 items-center justify-center"
           >
             <X aria-hidden className="size-5" />
           </Dialog.Close>

@@ -39,7 +39,7 @@ export function PillGroup<T extends string>({
       aria-label={label}
       className={cn(
         "flex flex-wrap gap-2",
-        segmented && "flex-nowrap gap-0 rounded-pv-round border-[1.5px] border-pv-line p-1",
+        segmented && "gap-0 rounded-pv-control bg-pv-recess p-1",
         className,
       )}
       onValueChange={(next) => {
@@ -53,9 +53,9 @@ export function PillGroup<T extends string>({
           key={option.value}
           aria-label={option.description}
           className={cn(
-            "pv-focus pv-press pv-hit inline-flex min-h-11 cursor-pointer select-none items-center justify-center rounded-pv-round px-5 text-pv-note font-bold tracking-[-0.015em] text-pv-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+            "pv-focus pv-press pv-hit inline-flex min-h-11 cursor-pointer select-none items-center justify-center rounded-pv-round px-3 md:px-4 text-pv-note font-bold tracking-[-0.015em] text-pv-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
             segmented
-              ? "min-h-12 flex-1 data-[checked]:bg-pv-ink data-[checked]:text-pv-paper"
+              ? "rounded-[9px] px-2 md:px-3 flex-1 data-[checked]:bg-pv-ink data-[checked]:text-pv-paper"
               : "border-[1.5px] border-pv-edge hover:bg-pv-ink/5 data-[checked]:border-pv-ink data-[checked]:bg-pv-ink data-[checked]:text-pv-paper",
             fill && "flex-1",
           )}

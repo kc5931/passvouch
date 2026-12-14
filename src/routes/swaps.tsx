@@ -3,11 +3,12 @@ import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
-import { EmptyNotice, Page, RequireSession } from "~/components/layout/page";
-import { SwapRow } from "~/components/ticket/cards";
+import { Board, SellInvite } from "~/components/layout/board";
+import { EmptyNotice, RequireSession } from "~/components/layout/page";
+import { ListingCard } from "~/components/ticket/cards";
 import { Button, buttonStyles } from "~/components/ui/button";
 import { PillGroup } from "~/components/ui/pills";
-import { InlineError, PageTitle, Skeleton } from "~/components/ui/status";
+import { InlineError, Skeleton } from "~/components/ui/status";
 import { mineSectionQuery } from "~/lib/queries";
 import type { MineListInput } from "~/lib/queries";
 import type { DealSummaryT } from "~/shared/schemas";
@@ -62,35 +63,38 @@ function SwapsContent() {
     !closed.isError;
 
   return (
-    <Page className="flex flex-col gap-8 py-8 md:py-12" width="narrow">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <PageTitle className="md:text-[56px]">My Swaps</PageTitle>
-        <PillGroup
-          label="Show"
-          onValueChange={(next) => void setRoleParam(next === "all" ? null : toRole(next))}
-          options={ROLE_OPTIONS}
-          value={role}
-        />
-      </div>
+    <Board
+      title="My Swaps"
+      description="Track purchases, transfers and payouts."
+      rail={
+        <>
+          <SellInvite />
+          <div className="flex flex-col gap-2">
+            <h2 className="font-bold">Keep your email private</h2>
+            <p className="text-pv-note text-pv-muted">
+              Only share your swap link with a buyer. Never send them your receipt.
+            </p>
+          </div>
+        </>
+      }
+    >
+      <PillGroup
+        variant="segmented"
+        className="self-start"
+        label="Show"
+        onValueChange={(next) => void setRoleParam(next === "all" ? null : toRole(next))}
+        options={ROLE_OPTIONS}
+        value={role}
+      />
       {loading ? <SwapsSkeleton /> : null}
       {empty ? <SwapsEmpty role={role} onShowAll={() => void setRoleParam(null)} /> : null}
       {!loading && !empty ? (
         <>
-          <SwapSection
-            heading="Active"
-            query={active}
-            items={activeItems}
-            showHeading={closedItems.length > 0 || closed.isError}
-          />
-          <SwapSection
-            heading="Past"
-            query={closed}
-            items={closedItems}
-            showHeading={activeItems.length > 0 || active.isError}
-          />
+          <SwapSection heading="Active" query={active} items={activeItems} />
+          <SwapSection heading="Past" query={closed} items={closedItems} />
         </>
       ) : null}
-    </Page>
+    </Board>
   );
 }
 
@@ -156,22 +160,18 @@ function SwapSection({
   heading,
   items,
   query,
-  showHeading,
 }: {
   heading: string;
   items: DealSummaryT[];
   query: SectionQuery;
-  showHeading: boolean;
 }) {
   if (items.length === 0 && !query.isError) return null;
   return (
-    <section aria-label={showHeading ? undefined : heading} className="flex flex-col gap-2">
-      {showHeading ? (
-        <h2 className="text-[24px] font-extrabold tracking-[-0.045em]">{heading}</h2>
-      ) : null}
+    <section className="flex flex-col gap-2">
+      <h2 className="text-[24px] font-extrabold tracking-[-0.045em]">{heading}</h2>
       <ul className="border-pv-line flex flex-col border-t">
         {items.map((deal) => (
-          <SwapRow key={deal.id} deal={deal} />
+          <ListingCard mine key={deal.id} deal={deal} />
         ))}
       </ul>
       {query.isError ? (

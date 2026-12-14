@@ -8,15 +8,16 @@ import {
   ReleasedPanel,
   SellerListedPanel,
 } from "~/components/deal/outcomes";
-import { BuyerTracker, SellerTracker } from "~/components/deal/tracker";
+import { SellerTracker } from "~/components/deal/seller-tracker";
+import { BuyerTracker } from "~/components/deal/tracker";
 import { useDealActions } from "~/components/deal/use-deal-actions";
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { EmptyNotice, TaskLayout } from "~/components/layout/page";
-import { Pass } from "~/components/ticket/pass";
+import { Pass, TicketStub } from "~/components/ticket/pass";
 import { buttonStyles } from "~/components/ui/button";
 import { InlineError, Skeleton } from "~/components/ui/status";
 import { useMe } from "~/lib/auth";
-import { isTerminal } from "~/lib/deal-copy";
+import { isTerminal, isTracking } from "~/lib/deal-copy";
 import { toApiFailure } from "~/lib/errors";
 import { dealQuery, isBrowser } from "~/lib/queries";
 import { useDealStream } from "~/lib/use-deal-stream";
@@ -86,28 +87,35 @@ function DealScreen({ dealId }: { dealId: string }) {
       />
     );
   }
+  const compact =
+    isTracking(deal.status) || isTerminal(deal.status) || deal.viewerRole === "seller";
   return (
-    <>
-      <TaskLayout
-        pass={
-          <div className="mx-auto w-full max-w-[458px]">
-            <Pass
-              kind={isTerminal(deal.status) ? "price" : "entry"}
-              priceCents={deal.money.priceCents}
-              ticket={deal.ticket}
-            />
-          </div>
-        }
-        panel={
+    <TaskLayout
+      artRight={compact}
+      compact={compact}
+      pass={
+        <Pass
+          kind={isTerminal(deal.status) ? "price" : "entry"}
+          priceCents={deal.money.priceCents}
+          ticket={deal.ticket}
+        />
+      }
+      panel={
+        <>
+          {compact ? (
+            <div className="mb-5 @min-[920px]/flow:hidden">
+              <TicketStub ticket={deal.ticket} />
+            </div>
+          ) : null}
           <DealPanel
             actions={actions}
             deal={deal}
             reconnecting={stream.reconnecting}
             startInCheckout={search.checkout === "1"}
           />
-        }
-      />
-    </>
+        </>
+      }
+    />
   );
 }
 

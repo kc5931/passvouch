@@ -1,11 +1,10 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { Page } from "~/components/layout/page";
+import { TaskLayout, Poster } from "~/components/layout/page";
 import { PersonaChoices } from "~/components/layout/persona-choices";
 import { Button } from "~/components/ui/button";
-import { TicketGlyph } from "~/components/ui/icons";
-import { InlineError } from "~/components/ui/status";
+import { InlineError, Overline } from "~/components/ui/status";
 import { safeNext, startSocialSignIn, useHealth, useMe } from "~/lib/auth";
 
 export const Route = createFileRoute("/sign-in")({
@@ -43,6 +42,7 @@ function SocialButtons({
       {providers.includes("google") ? (
         <Button
           busy={busy === "google"}
+          disabled={busy === "apple"}
           className="w-full"
           icon={
             <img alt="" className="size-[21px]" height={21} src="/images/google.png" width={21} />
@@ -56,6 +56,7 @@ function SocialButtons({
       {providers.includes("apple") ? (
         <Button
           busy={busy === "apple"}
+          disabled={busy === "google"}
           className="bg-pv-ink text-pv-paper w-full"
           icon={
             <span
@@ -88,54 +89,63 @@ function SignInPage() {
   }
 
   return (
-    <Page className="py-8 md:py-16" width="form">
-      <div className="border-pv-line bg-pv-white flex flex-col items-center gap-6 rounded-[28px] border p-6 text-center shadow-[0_18px_40px_-24px_rgba(72,40,14,0.25)] md:p-8">
-        <TicketGlyph className="text-pv-poppy size-[60px] -rotate-6" />
-        <div className="flex flex-col gap-2">
-          <h1 className="text-[40px] leading-[1.05] font-extrabold tracking-[-0.055em]">Sign in</h1>
-          <p className="text-pv-lead text-pv-muted">Buy, sell and track your tickets.</p>
-        </div>
-        {error ? <InlineError message="Sign-in was canceled. Try another method." /> : null}
-        {me.data?.user ? (
-          <div className="flex w-full flex-col gap-3">
-            <p className="text-pv-body">
-              You're signed in as <strong>{me.data.user.name}</strong>.
+    <TaskLayout
+      artRight
+      poster
+      pass={<Poster label="PassVouch">See you at the show.</Poster>}
+      panel={
+        <div className="flex flex-col gap-6">
+          <Overline className="text-pv-action">PassVouch</Overline>
+          <div className="flex flex-col gap-2">
+            <h1 className="text-[40px] leading-[1.05] font-extrabold tracking-[-0.055em]">
+              Sign in
+            </h1>
+            <p className="text-pv-lead text-pv-muted">
+              Buy, sell and track your tickets in one place.
             </p>
-            <Button className="w-full" onClick={() => go(destination)}>
-              Continue
-            </Button>
           </div>
-        ) : null}
-        {!me.data?.user && social.length > 0 ? (
-          <SocialButtons next={destination} providers={social} />
-        ) : null}
-        {!me.data?.user && demo ? (
-          <div className="flex w-full flex-col gap-4">
-            {social.length > 0 ? (
-              <div className="text-pv-note text-pv-muted flex items-center gap-4 font-semibold">
-                <span aria-hidden className="bg-pv-line h-px flex-1" />
-                Try the live demo
-                <span aria-hidden className="bg-pv-line h-px flex-1" />
-              </div>
-            ) : (
-              <p className="text-pv-note text-pv-muted font-semibold">Try the live demo</p>
-            )}
-            <PersonaChoices onSignedIn={(_persona, home) => go(next ? destination : home)} />
-            <p className="text-pv-note text-pv-muted">Use sample tickets and test dollars.</p>
-          </div>
-        ) : null}
-        {noMethods ? (
-          <p className="text-pv-body text-pv-muted">
-            Sign-in isn't available right now. Please check back soon.
-          </p>
-        ) : null}
-        {health.isError ? (
-          <InlineError
-            message="We couldn't load the sign-in options."
-            onRetry={() => void health.refetch()}
-          />
-        ) : null}
-      </div>
-    </Page>
+          {error ? <InlineError message="Sign-in was canceled. Try another method." /> : null}
+          {me.data?.user ? (
+            <div className="flex w-full flex-col gap-3">
+              <p className="text-pv-body">
+                You're signed in as <strong>{me.data.user.name}</strong>.
+              </p>
+              <Button className="w-full" onClick={() => go(destination)}>
+                Continue
+              </Button>
+            </div>
+          ) : null}
+          {!me.data?.user && social.length > 0 ? (
+            <SocialButtons next={destination} providers={social} />
+          ) : null}
+          {demo ? (
+            <div className="flex w-full flex-col gap-4">
+              {social.length > 0 ? (
+                <div className="text-pv-note text-pv-muted flex items-center gap-4 font-semibold">
+                  <span aria-hidden className="bg-pv-line h-px flex-1" />
+                  Try the live demo
+                  <span aria-hidden className="bg-pv-line h-px flex-1" />
+                </div>
+              ) : (
+                <p className="text-pv-note text-pv-muted font-semibold">Try the live demo</p>
+              )}
+              <PersonaChoices onSignedIn={(_persona, home) => go(next ? destination : home)} />
+              <p className="text-pv-note text-pv-muted">Use sample tickets and test dollars.</p>
+            </div>
+          ) : null}
+          {noMethods ? (
+            <p className="text-pv-body text-pv-muted">
+              Sign-in isn't available right now. Please check back soon.
+            </p>
+          ) : null}
+          {health.isError ? (
+            <InlineError
+              message="We couldn't load the sign-in options."
+              onRetry={() => void health.refetch()}
+            />
+          ) : null}
+        </div>
+      }
+    />
   );
 }

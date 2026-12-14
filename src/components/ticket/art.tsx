@@ -1,4 +1,4 @@
-import { CLAIRO_PHOTO, PHOTO_CREDIT, printSpec, ROSETTE, SPARKLE_PATH, SPARKLES } from "~/lib/art";
+import { CLAIRO_PHOTO, PHOTO_CREDIT, printSpec, rosette } from "~/lib/art";
 import type { PrintInk } from "~/lib/art";
 import { formatPrintDate } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -9,87 +9,64 @@ export interface ArtTicket {
   venue: string | null;
 }
 
-const INK_BACKGROUND: Record<PrintInk, string> = {
-  green: "bg-pv-print-green",
-  blue: "bg-pv-print-blue",
-  red: "bg-pv-print-red",
-  plum: "bg-pv-print-plum",
+const INKS = {
+  blue: "bg-(--bo-blue)",
+  fir: "bg-(--bo-fir)",
+  rust: "bg-(--bo-rust)",
+  violet: "bg-(--bo-violet)",
+  rose: "bg-(--bo-rose)",
 };
 
-interface ArtProps {
-  ticket: ArtTicket;
-  /** Drops the printed microtype on thumbnails narrower than 120px. */
-  micro?: boolean;
-  className?: string;
+export function Guilloche({ ink, className }: { ink: PrintInk; className?: string }) {
+  const angle = ink === "fir" ? -31 : ink === "rust" ? 44 : 0;
+  const weight = { blue: 1.35, fir: 1.35, rust: 1.6, violet: 1.5, rose: 1 }[ink];
+  return (
+    <svg
+      aria-hidden
+      className={cn("pointer-events-none absolute inset-0 size-full", className)}
+      preserveAspectRatio="xMidYMid slice"
+      viewBox="0 0 400 220"
+    >
+      <g
+        className="@max-[120px]:-translate-x-[32%]"
+        fill="none"
+        stroke={ink === "violet" ? "var(--bo-plate)" : "var(--bo-sun)"}
+        strokeWidth={weight}
+      >
+        <g transform={`translate(328 110) rotate(${angle})`}>
+          {rosette(ink).map(({ rx, ry, rotate }) => (
+            <ellipse key={rotate} rx={rx} ry={ry} transform={`rotate(${rotate})`} />
+          ))}
+        </g>
+      </g>
+    </svg>
+  );
 }
 
-/** Engraved rosette print, drawn the same way for the same event on every screen. No remote lookup. */
-export function PressPrint({ ticket, micro = true, className }: ArtProps) {
+export function PressPrint({ ticket }: { ticket: ArtTicket }) {
   const spec = printSpec(ticket.eventName, ticket.eventDate, ticket.venue);
   return (
     <div
       aria-hidden
       className={cn(
         "pv-container relative size-full overflow-hidden text-pv-cream",
-        INK_BACKGROUND[spec.ink],
-        className,
+        INKS[spec.ink],
       )}
     >
-      <svg
-        aria-hidden
-        className="pointer-events-none absolute inset-0 size-full"
-        preserveAspectRatio="xMidYMid slice"
-        viewBox="0 0 400 200"
-      >
-        <g transform={`translate(321 109) rotate(${spec.rotation})`}>
-          {ROSETTE.map((ellipse) => (
-            <ellipse
-              key={ellipse.rotate}
-              cx={0}
-              cy={0}
-              fill="none"
-              opacity={0.66}
-              rx={ellipse.rx}
-              ry={ellipse.ry}
-              stroke="currentColor"
-              strokeWidth={0.85}
-              transform={`rotate(${ellipse.rotate})`}
-            />
-          ))}
-        </g>
-        {SPARKLES.map((sparkle) => (
-          <path
-            key={`${sparkle.x}-${sparkle.y}`}
-            d={SPARKLE_PATH}
-            fill="currentColor"
-            transform={`translate(${sparkle.x} ${sparkle.y}) scale(${sparkle.scale})`}
-          />
-        ))}
-      </svg>
-      <div className="absolute inset-x-[7%] inset-y-0 flex flex-col justify-between py-[7%]">
-        <span
-          className={cn(
-            "font-pv-mono text-[3cqw] font-semibold leading-[1.4] tracking-[0.15em]",
-            !micro && "invisible",
-          )}
-        >
+      <Guilloche ink={spec.ink} />
+      <div className="absolute inset-x-[6%] inset-y-[12%] flex flex-col justify-between @max-[120px]:hidden">
+        <span className="font-pv-mono text-[3cqw] font-semibold tracking-[0.15em] @max-[155px]:invisible">
           PASSVOUCH
         </span>
         <span
           className={cn(
-            "block origin-[30%_50%] -rotate-6 font-pv-serif font-[620] italic leading-none tracking-[-0.066em]",
-            spec.titleSize === 14 ? "text-[14cqw]" : "text-[8cqw]",
-            !micro && "text-[16cqw]",
+            "font-pv-serif font-[620] italic leading-none tracking-[-0.055em]",
+            spec.titleSize === 16 ? "text-[16cqw]" : "text-[8cqw]",
           )}
         >
           {spec.title}
         </span>
-        <span
-          className={cn(
-            "font-pv-mono text-[3cqw] font-semibold leading-[1.4] tracking-[0.15em]",
-            !micro && "invisible",
-          )}
-        >
+        <span className="font-pv-mono text-[3cqw] font-semibold tracking-[0.15em] @max-[155px]:invisible">
           {formatPrintDate(ticket.eventDate)}
         </span>
       </div>
@@ -97,7 +74,7 @@ export function PressPrint({ ticket, micro = true, className }: ArtProps) {
   );
 }
 
-/** The curated Clairo duotone. Only the sample ticket on the home page and in demo catalogs uses it. */
+/** The curated Clairo duotone for the illustrated home ticket. */
 export function PhotoArt({
   tour = "Charm Tour",
   name = "Clairo",
@@ -113,7 +90,7 @@ export function PhotoArt({
     >
       <img
         alt=""
-        className="absolute inset-0 size-full object-cover object-[50%_36%] @max-[260px]:object-[74%_center]"
+        className="absolute inset-0 size-full object-cover object-[50%_35%] @max-[260px]:object-[78%_center]"
         decoding="async"
         height={1120}
         src={CLAIRO_PHOTO}
@@ -122,12 +99,12 @@ export function PhotoArt({
       <div aria-hidden className="pv-photo-shade absolute inset-0" />
       <div
         aria-hidden
-        className="text-pv-cream absolute start-[6%] top-1/2 -translate-y-1/2 -rotate-[7deg]"
+        className="text-pv-cream absolute start-[6%] top-1/2 -translate-y-1/2 -rotate-[7deg] @max-[155px]:hidden"
       >
-        <span className="font-pv-serif block text-[17cqw] leading-[0.99] font-semibold tracking-[-0.085em] italic">
+        <span className="font-pv-serif block text-[17cqw] leading-[0.99] font-[580] tracking-[-0.065em] italic">
           {name}
         </span>
-        <span className="font-pv-mono mt-[2cqw] block text-[3cqw] leading-[1.6] font-semibold tracking-[0.22em] uppercase">
+        <span className="font-pv-mono mt-[2cqw] block text-[2.8cqw] leading-[1.6] font-semibold tracking-[0.24em] uppercase">
           {tour}
         </span>
       </div>

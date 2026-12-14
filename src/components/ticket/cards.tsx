@@ -1,94 +1,118 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Ticket } from "lucide-react";
 
 import { PressPrint } from "~/components/ticket/art";
-import { ListingFace } from "~/components/ticket/pass";
-import { roleLine, statusTag } from "~/lib/deal-copy";
-import type { TagTone } from "~/lib/deal-copy";
+import { roleLabel, statusTag } from "~/lib/deal-copy";
+import { formatPrintDate, formatSeatLine, ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { cn } from "~/lib/utils";
 import type { DealSummaryT } from "~/shared/schemas";
 
-/** Entire card opens its deal through one stretched link. The focus ring sits outside the mask. */
-export function ListingCard({ deal }: { deal: DealSummaryT }) {
+function CalendarDate({ iso }: { iso: string }) {
+  const [day, month, year] = formatPrintDate(iso).split(" ");
   return (
-    <div className="rounded-pv-pass ease-pv-out has-[a:focus-visible]:outline-pv-action relative transition-transform duration-150 hover:-translate-y-0.5 has-[a:focus-visible]:outline-[3px] has-[a:focus-visible]:outline-offset-4 motion-reduce:transition-none">
-      <ListingFace
-        priceCents={deal.money.priceCents}
-        ticket={deal.ticket}
-        title={
-          <Link
-            className="outline-none after:absolute after:inset-0 after:z-10 after:content-['']"
-            params={{ dealId: deal.id }}
-            to="/t/$dealId"
-          >
-            {deal.ticket.eventName}
-          </Link>
-        }
-      />
-    </div>
-  );
-}
-
-const TONE: Record<TagTone, string> = {
-  action: "bg-pv-peach text-pv-action",
-  fern: "bg-pv-mint text-pv-fern",
-  muted: "bg-transparent text-pv-muted",
-  peach: "bg-pv-peach text-pv-ink",
-  gold: "bg-pv-cream text-pv-print-ink",
-};
-
-export function StatusTag({
-  label,
-  tone,
-  className,
-}: {
-  label: string;
-  tone: TagTone;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex min-h-7 items-center rounded-pv-round px-3 text-pv-small font-bold leading-none tracking-[-0.01em]",
-        TONE[tone],
-        className,
-      )}
+    <time
+      dateTime={iso}
+      className="font-pv-mono flex flex-col items-center gap-0.5 text-xs leading-tight font-semibold"
     >
-      {label}
-    </span>
+      <span className="text-pv-action">{month}</span>
+      <span className="font-pv-sans text-2xl leading-none font-extrabold tracking-[-0.04em] @min-[640px]:text-[30px]">
+        {Number(day)}
+      </span>
+      <span className="text-pv-muted">{year}</span>
+    </time>
   );
 }
 
-/** One row in My Swaps. A summary never carries emails or detailed deadlines. */
-export function SwapRow({ deal }: { deal: DealSummaryT }) {
-  const tag = statusTag(deal.status, deal.viewerRole);
+export function ListingCard({
+  deal,
+  featured = false,
+  mine = false,
+}: {
+  deal: DealSummaryT;
+  featured?: boolean;
+  mine?: boolean;
+}) {
+  const { ticket, money } = deal;
   return (
-    <li className="border-pv-line relative border-b">
-      <div className="flex items-center gap-4 py-5">
-        <div className="h-[53px] w-[70px] shrink-0 overflow-hidden rounded-[10px] md:h-[72px] md:w-36 md:rounded-[12px]">
-          <PressPrint micro={false} ticket={deal.ticket} />
+    <li className="@container">
+      <Link
+        params={{ dealId: deal.id }}
+        to="/t/$dealId"
+        className={cn(
+          "pv-focus group grid items-center gap-x-3 gap-y-2 py-5 border-pv-line grid-cols-[42px_66px_minmax(0,1fr)] hover:bg-pv-ink/[0.025] @min-[640px]:gap-x-5",
+          featured
+            ? "rounded-pv-pass border bg-pv-white p-3 @min-[640px]:p-[18px] @min-[640px]:grid-cols-[40%_58px_minmax(0,1fr)] @min-[640px]:grid-rows-[1fr_auto]"
+            : "border-b @min-[640px]:grid-cols-[58px_134px_minmax(0,1fr)_auto_auto]",
+        )}
+      >
+        <CalendarDate iso={ticket.eventDate} />
+        <div
+          className={cn(
+            "h-[73px] overflow-hidden rounded-[10px]",
+            featured
+              ? "@min-[640px]:order-first @min-[640px]:row-span-2 @min-[640px]:min-h-[232px] @min-[640px]:h-full"
+              : "@min-[640px]:h-[94px]",
+          )}
+        >
+          <PressPrint ticket={ticket} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Link
-            className="pv-focus text-pv-body leading-[1.2] font-bold tracking-[-0.025em] [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] md:text-[22px]"
-            params={{ dealId: deal.id }}
-            to="/t/$dealId"
+        <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
+          <h3
+            className={cn(
+              "font-[750] leading-[1.18] tracking-[-0.035em] text-[17px] @min-[640px]:text-[22px]",
+              featured && "@min-[740px]:text-[26px]",
+            )}
           >
-            {deal.ticket.eventName}
-          </Link>
-          <p className="text-pv-note text-pv-muted">
-            {roleLine(deal.status, deal.viewerRole, deal.ticket.seat)}
+            {ticket.eventName}
+          </h3>
+          {ticket.venue ? (
+            <p className="text-pv-muted text-pv-small @min-[640px]:text-pv-note">{ticket.venue}</p>
+          ) : null}
+          <p className="text-pv-small @min-[640px]:text-pv-note font-semibold @min-[640px]:mt-1">
+            {formatSeatLine(ticket)}
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <StatusTag label={tag.label} tone={tag.tone} />
-          <span className="text-pv-body leading-none font-bold tracking-[-0.03em] md:text-[20px]">
-            {formatDollars(deal.money.priceCents)}
+        <div
+          className={cn(
+            "col-span-full flex flex-wrap gap-x-3 gap-y-1 items-center justify-end text-pv-small font-semibold",
+            featured
+              ? "border-t border-pv-line pt-3 @min-[640px]:col-start-2 @min-[640px]:col-end-4"
+              : "@min-[640px]:col-auto @min-[640px]:flex-col-reverse @min-[640px]:items-end",
+          )}
+        >
+          <span
+            className={cn(
+              "flex items-center gap-1.5 text-pv-muted me-auto",
+              !featured && "@min-[640px]:me-0",
+            )}
+          >
+            {mine ? (
+              `${roleLabel(deal.status, deal.viewerRole)} / ${statusTag(deal.status, deal.viewerRole)}`
+            ) : (
+              <>
+                <Ticket aria-hidden className="size-4" />
+                {ticketProvider(ticket.provider)}
+              </>
+            )}
           </span>
+          <strong
+            className={cn(
+              "text-xl leading-tight font-extrabold tracking-[-0.035em] @min-[640px]:text-[25px]",
+              featured && "@min-[640px]:text-[32px]",
+            )}
+          >
+            {formatDollars(money.priceCents)}
+          </strong>
+          <ChevronRight
+            aria-hidden
+            className={cn("size-4 text-pv-muted", !featured && "@min-[640px]:hidden")}
+          />
         </div>
-        <ChevronRight aria-hidden className="text-pv-muted hidden size-5 shrink-0 sm:block" />
-      </div>
+        {!featured ? (
+          <ChevronRight aria-hidden className="text-pv-muted hidden size-5 @min-[640px]:block" />
+        ) : null}
+      </Link>
     </li>
   );
 }

@@ -14,7 +14,7 @@ import { isBrowser, publicDealsQuery } from "~/lib/queries";
 const PREVIEW = { limit: 3 } as const;
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "PassVouch | Real tickets. Safe swaps." }] }),
+  head: () => ({ meta: [{ title: "PassVouch | Swap concert tickets directly with fans" }] }),
   loader: ({ context }) => {
     if (isBrowser)
       void context.queryClient.prefetchQuery(
@@ -29,7 +29,7 @@ function HomePage() {
   const listings = useQuery(publicDealsQuery({ ...PREVIEW, provider: "all", sort: "newest" }));
   return (
     <>
-      <Hero demo={demo} />
+      <Hero />
       <HowItWorks />
       <PriceComparison />
       <OpenSwapsPreview
@@ -38,7 +38,7 @@ function HomePage() {
         loading={listings.isPending}
         onRetry={() => void listings.refetch()}
       />
-      <TrustQuestions />
+      <TrustQuestions demo={demo} />
     </>
   );
 }

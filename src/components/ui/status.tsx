@@ -78,7 +78,7 @@ export function PageTitle({ children, className }: { children: ReactNode; classN
   return (
     <h1
       className={cn(
-        "text-balance text-[40px] font-extrabold leading-[1.05] tracking-[-0.055em] md:text-[64px]",
+        "text-balance text-[41px] font-extrabold leading-[1.08] tracking-[-0.037em] md:text-[60px]",
         className,
       )}
     >

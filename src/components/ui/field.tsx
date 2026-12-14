@@ -37,7 +37,7 @@ export function TextField({
         <Field.Control
           render={<Input {...inputProps} />}
           className={cn(
-            "pv-focus h-[54px] w-full min-w-0 rounded-pv-round border-[1.5px] border-pv-edge bg-pv-white px-5 text-[16px] font-medium tracking-[-0.02em] text-pv-ink outline-none placeholder:text-pv-muted aria-[invalid=true]:border-pv-action md:h-[58px]",
+            "pv-focus h-[54px] w-full min-w-0 rounded-pv-control border-[1.5px] border-pv-edge bg-pv-white px-5 text-[16px] font-medium tracking-[-0.02em] text-pv-ink outline-none placeholder:text-pv-muted aria-[invalid=true]:border-pv-action md:h-[58px]",
             leading && "ps-12",
             trailing && "pe-24",
             inputClassName,

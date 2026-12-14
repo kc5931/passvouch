@@ -36,7 +36,7 @@ export function SortSelect<T extends string>({
       <Select.Trigger
         aria-label={label}
         className={cn(
-          "pv-focus pv-press pv-hit inline-flex min-h-11 items-center gap-3 rounded-pv-round px-2 text-pv-body font-semibold tracking-[-0.02em] text-pv-ink",
+          "pv-focus pv-press pv-hit inline-flex min-h-11 items-center gap-3 rounded-pv-control px-2 text-pv-body font-semibold tracking-[-0.02em] text-pv-ink",
           className,
         )}
       >

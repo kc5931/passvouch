@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarPlus, Check, Copy } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, Copy } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -20,7 +20,7 @@ function Summary({
   rows: readonly { label: string; value: string; strong?: boolean }[];
 }) {
   return (
-    <dl className="bg-pv-white ring-pv-line flex flex-col gap-3 rounded-[22px] p-5 ring-1">
+    <dl className="bg-pv-recess ring-pv-line flex flex-col gap-3 rounded-[14px] p-5 ring-1">
       {rows.map((row) => (
         <div
           key={row.label}
@@ -51,7 +51,7 @@ function Summary({
 function Title({ children, body }: { children: ReactNode; body: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-[36px] leading-[1.05] font-extrabold tracking-[-0.055em] text-balance">
+      <h1 className="text-[33px] leading-[1.06] font-extrabold tracking-[-0.029em] text-balance md:text-[42px]">
         {children}
       </h1>
       <p className="text-pv-lead text-pv-muted">{body}</p>
@@ -106,18 +106,21 @@ export function ReleasedPanel({ deal }: { deal: DealViewT }) {
       <Title
         body={`${formatSeatLine(ticket)} is now in your ${PROVIDER_LABEL[ticket.provider]} account.`}
       >
-        The tickets are yours
+        The ticket is yours
       </Title>
       <StepBar complete />
       <Summary
         rows={[
           { label: "You paid", value: formatDollars(money.priceCents), strong: true },
           {
-            label: "Est. difference vs StubHub",
+            label: "Estimated buyer savings",
             value: `~${formatDollars(money.comparisonFeeCents)}`,
           },
         ]}
       />
+      <p className="text-pv-small text-pv-muted">
+        Estimated against a 30% marketplace fee. Actual fees vary.
+      </p>
       <div className="flex flex-col gap-3">
         {href ? (
           <a
@@ -126,7 +129,7 @@ export function ReleasedPanel({ deal }: { deal: DealViewT }) {
             rel="noopener noreferrer"
             target="_blank"
           >
-            Open {PROVIDER_LABEL[ticket.provider]}
+            Open {PROVIDER_LABEL[ticket.provider]} <ArrowUpRight aria-hidden className="size-5" />
           </a>
         ) : null}
         <a

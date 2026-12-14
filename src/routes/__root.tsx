@@ -22,7 +22,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       {
         name: "description",
         content:
-          "Swap Ticketmaster and AXS tickets directly with other fans. Your payment stays protected.",
+          "Buy and sell Ticketmaster or AXS tickets directly with another fan while PassVouch holds the payment until you check your seat.",
       },
     ],
     links: [
@@ -44,7 +44,7 @@ function Shell() {
   return (
     <>
       <a
-        className="pv-focus rounded-pv-round bg-pv-ink text-pv-note text-pv-paper fixed start-4 top-4 z-[60] -translate-y-24 px-5 py-3 font-bold focus:translate-y-0"
+        className="pv-focus rounded-pv-control bg-pv-ink text-pv-note text-pv-paper fixed start-4 top-4 z-[60] -translate-y-24 px-5 py-3 font-bold focus:translate-y-0"
         href="#main"
       >
         Skip to content

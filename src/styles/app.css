@@ -5,29 +5,41 @@
 :root,
 [data-doop-theme="light"] {
   color-scheme: light;
-  --paper: #faf8f2;
-  --ink: #211f1c;
-  --muted: #655f58;
-  --action: #c43018;
-  --poppy: #f1492a;
-  --white: #ffffff;
-  --fern: #116247;
-  --mint: #e4f4e9;
-  --line: #dfdcd3;
-  --cream: #fff2ce;
-  --peach: #ffe3d5;
-  --gold: #ffca43;
-  --on-action: #ffffff;
-  --edge: #857d71;
-  --print-red: #82261d;
-  --print-green: #11483d;
-  --print-blue: #273c62;
-  --print-plum: #572844;
-  --print-ink: #211f1c;
+  --bo-ground: #f8f6ef;
+  --bo-panel: #ffffff;
+  --bo-recess: #f0ede4;
+  --bo-text: #201c1a;
+  --bo-dim: #625e58;
+  --bo-rule: #ddd9cf;
+  --bo-stroke: #837c72;
+  --bo-cta: #ba321f;
+  --bo-oncta: #ffffff;
+  --bo-ok: #096046;
+  --bo-wash: #e3f3e8;
+  --bo-flash: #ff5434;
+  --bo-plate: #fffbee;
+  --bo-carbon: #281d1b;
+  --bo-fine: #66554a;
+  --bo-stamp: #0b5941;
+  --bo-tear: #c5b7a4;
+  --bo-blush: #f9e6d8;
+  --bo-red: #90211d;
+  --bo-blue: #233988;
+  --bo-fir: #0b5248;
+  --bo-violet: #532965;
+  --bo-rust: #913812;
+  --bo-rose: #801f45;
+  --bo-sun: #ffcd60;
+  --bo-shadow: #27130d;
+  --bo-stage: #f4cb9e;
+  --bo-corner: 18px;
+  --bo-button: 13px;
+  --bo-space: 28px;
+  --bo-wide: 1160px;
+  --bo-display: 104px;
+  --bo-h1: 60px;
+  --bo-h2: 40px;
   --photo-shade: #3b0d08;
-  --on-fern: #ffffff;
-  --control: 14px;
-  --pass: 22px;
   --round: 999px;
   --xs: 4px;
   --sm: 8px;
@@ -53,53 +65,46 @@
 
 [data-doop-theme="dark"] {
   color-scheme: dark;
-  --paper: #191816;
-  --ink: #faf6ed;
-  --muted: #c4bfb5;
-  --action: #ff8065;
-  --poppy: #ff7657;
-  --white: #272521;
-  --fern: #82dfb3;
-  --mint: #193e31;
-  --line: #4e4a43;
-  --cream: #fff2ce;
-  --peach: #512921;
-  --gold: #ffd060;
-  --on-action: #28120c;
-  --edge: #a79e90;
-  --print-red: #82261d;
-  --print-green: #11483d;
-  --print-blue: #273c62;
-  --print-plum: #572844;
-  --print-ink: #211f1c;
-  --photo-shade: #3b0d08;
-  --on-fern: #102a20;
+  --bo-ground: #181617;
+  --bo-panel: #252225;
+  --bo-recess: #302c2e;
+  --bo-text: #fff9ed;
+  --bo-dim: #c7bfb8;
+  --bo-rule: #494347;
+  --bo-stroke: #a69d96;
+  --bo-cta: #ff896e;
+  --bo-oncta: #2b1510;
+  --bo-ok: #94e4bd;
+  --bo-wash: #1b3d34;
+  --bo-blush: #442a27;
+  --bo-shadow: #000000;
+  --bo-stage: #432a25;
 }
 
 @theme inline {
-  --color-pv-paper: var(--paper);
-  --color-pv-ink: var(--ink);
-  --color-pv-muted: var(--muted);
-  --color-pv-action: var(--action);
-  --color-pv-poppy: var(--poppy);
-  --color-pv-white: var(--white);
-  --color-pv-fern: var(--fern);
-  --color-pv-mint: var(--mint);
-  --color-pv-line: var(--line);
-  --color-pv-cream: var(--cream);
-  --color-pv-peach: var(--peach);
-  --color-pv-gold: var(--gold);
-  --color-pv-on-action: var(--on-action);
-  --color-pv-edge: var(--edge);
-  --color-pv-print-red: var(--print-red);
-  --color-pv-print-green: var(--print-green);
-  --color-pv-print-blue: var(--print-blue);
-  --color-pv-print-plum: var(--print-plum);
-  --color-pv-print-ink: var(--print-ink);
-  --color-pv-photo-shade: var(--photo-shade);
-  --color-pv-on-fern: var(--on-fern);
-  --radius-pv-control: var(--control);
-  --radius-pv-pass: var(--pass);
+  --color-pv-paper: var(--bo-ground);
+  --color-pv-ink: var(--bo-text);
+  --color-pv-muted: var(--bo-dim);
+  --color-pv-action: var(--bo-cta);
+  --color-pv-poppy: var(--bo-flash);
+  --color-pv-white: var(--bo-panel);
+  --color-pv-fern: var(--bo-ok);
+  --color-pv-mint: var(--bo-wash);
+  --color-pv-line: var(--bo-rule);
+  --color-pv-cream: var(--bo-plate);
+  --color-pv-peach: var(--bo-blush);
+  --color-pv-gold: var(--bo-sun);
+  --color-pv-on-action: var(--bo-oncta);
+  --color-pv-edge: var(--bo-stroke);
+  --color-pv-print-red: var(--bo-red);
+  --color-pv-print-ink: var(--bo-carbon);
+  --color-pv-on-fern: var(--bo-panel);
+  --radius-pv-control: var(--bo-button);
+  --radius-pv-pass: var(--bo-corner);
+  --color-pv-recess: var(--bo-recess);
+  --color-pv-fine: var(--bo-fine);
+  --color-pv-stamp: var(--bo-stamp);
+  --color-pv-tear: var(--bo-tear);
   --radius-pv-round: var(--round);
   --font-pv-sans: var(--sans);
   --font-pv-serif: var(--serif);
@@ -117,8 +122,8 @@
 }
 
 html {
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--bo-ground);
+  color: var(--bo-text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -128,13 +133,13 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--bo-ground);
+  color: var(--bo-text);
 }
 
 ::selection {
-  background: var(--peach);
-  color: var(--ink);
+  background: var(--bo-blush);
+  color: var(--bo-text);
 }
 
 @utility pv-press {
@@ -155,7 +160,7 @@ body {
 
 @utility pv-focus {
   &:focus-visible {
-    outline: 3px solid var(--action);
+    outline: 3px solid var(--bo-cta);
     outline-offset: 4px;
   }
   @media (forced-colors: active) {
@@ -189,50 +194,17 @@ body {
 
 @utility pv-pass-wrap {
   container-type: inline-size;
-  filter: drop-shadow(0 18px 23px #48280e14) drop-shadow(0 3px 4px #35170312)
-    drop-shadow(0 0 1px #47291130);
-}
-
-@utility pv-pass-paper {
-  --stub: 78px;
-  --inset: 28px;
-  --punch: 10px;
-  background: var(--white);
-  color: var(--ink);
-  border-radius: var(--pass);
-  overflow: hidden;
-  mask:
-    radial-gradient(
-        circle at 0 calc(100% - var(--stub)),
-        transparent var(--punch),
-        black calc(var(--punch) + 1px)
-      )
-      left / 51% 100% no-repeat,
-    radial-gradient(
-        circle at 100% calc(100% - var(--stub)),
-        transparent var(--punch),
-        black calc(var(--punch) + 1px)
-      )
-      right / 51% 100% no-repeat;
-  @container (max-width: 419px) {
-    --stub: 59px;
-    --inset: 20px;
-  }
-}
-
-@utility pv-pass-compact {
-  --stub: 60px;
-  --inset: 20px;
-  --punch: 8px;
+  filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--bo-shadow) 24%, transparent))
+    drop-shadow(0 13px 16px color-mix(in srgb, var(--bo-shadow) 22%, transparent));
 }
 
 @utility pv-perforation {
-  background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 11px) top left /
-    100% 1.5px no-repeat;
+  background: repeating-linear-gradient(90deg, var(--bo-tear) 0 6px, transparent 6px 11px) top
+    left / 100% 1.5px no-repeat;
 }
 
 @utility pv-dashed-rule {
-  background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 9px) top left /
+  background: repeating-linear-gradient(90deg, var(--bo-rule) 0 5px, transparent 5px 9px) top left /
     100% 1.5px no-repeat;
 }
 
@@ -241,13 +213,13 @@ body {
     90deg,
     color-mix(in srgb, var(--photo-shade) 83%, transparent) 0%,
     color-mix(in srgb, var(--photo-shade) 72%, transparent) 46%,
-    transparent 64%
+    transparent 68%
   );
 }
 
 @utility pv-skeleton {
-  background: color-mix(in srgb, var(--line) 55%, transparent);
-  border-radius: var(--control);
+  background: color-mix(in srgb, var(--bo-rule) 55%, transparent);
+  border-radius: var(--bo-button);
 }
 
 @utility pv-scroll-gutter {

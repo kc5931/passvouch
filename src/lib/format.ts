@@ -43,9 +43,8 @@ export function pluralize(count: number, singular: string, plural = `${singular}
   return count === 1 ? `1 ${singular}` : `${count} ${plural}`;
 }
 
-export function verifiedLabel(provider: Ticket["provider"]): string {
-  if (provider === "demo") return "Demo ticket";
-  return `Verified on ${PROVIDER_LABEL[provider]}`;
+export function ticketProvider(provider: Ticket["provider"]): string {
+  return provider === "demo" ? "Demo ticket" : PROVIDER_LABEL[provider];
 }
 
 /** `9:42 PM EST`, plus the date when the instant is not today. */
@@ -77,14 +76,14 @@ function twoDigits(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** `H:MM:SS` above one hour, `MM:SS` otherwise. */
+/** Show the two most significant clock units. */
 export function formatRemaining(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
-  if (hours > 0) return `${hours}:${twoDigits(minutes)}:${twoDigits(seconds)}`;
-  return `${twoDigits(minutes)}:${twoDigits(seconds)}`;
+  if (hours > 0) return `${hours}h ${twoDigits(minutes)}m`;
+  return `${minutes}m ${twoDigits(seconds)}s`;
 }
 
 export function spokenRemaining(ms: number): string {
