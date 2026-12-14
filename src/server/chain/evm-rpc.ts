@@ -73,6 +73,7 @@ const WALLET_DOMAIN = "PassVouch.EoaWallet.v1";
 /** Escrow writes by name with their positional argument tuples. */
 interface EscrowWrites {
   openDeal: readonly [Hex32, bigint, Hex];
+  openDealWithWindow: readonly [Hex32, bigint, bigint, Hex];
   fund: readonly [Hex32, Hex32, Hex32];
   markTransferred: readonly [Hex32];
   confirmReceived: readonly [Hex32];
@@ -303,7 +304,17 @@ export class JsonRpcEscrowAdapter implements EscrowAdapter, WalletProvider {
     return this.outcomeOf(await this.broadcast(account, { to: this.escrowAddress, data }));
   }
 
-  openDeal(actor: Actor, p: { ref: Hex32; amount: bigint; proof: Hex }) {
+  openDeal(
+    actor: Actor,
+    p: { ref: Hex32; amount: bigint; proof: Hex; transferWindowSeconds?: number },
+  ) {
+    if (p.transferWindowSeconds !== undefined)
+      return this.write(this.actorAccount(actor), "openDealWithWindow", [
+        p.ref,
+        p.amount,
+        BigInt(p.transferWindowSeconds),
+        p.proof,
+      ]);
     return this.write(this.actorAccount(actor), "openDeal", [p.ref, p.amount, p.proof]);
   }
 

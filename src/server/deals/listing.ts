@@ -13,7 +13,11 @@ import {
   BURNING_REASONS,
   COMPARISON_FEE_BPS,
   FEE_BPS,
+  MAX_TRANSFER_WINDOW_SECONDS,
+  MIN_DEMO_TRANSFER_WINDOW_SECONDS,
+  MIN_TRANSFER_WINDOW_SECONDS,
   centsToUnits,
+  defaultTransferWindowSeconds,
   isEventPast,
   priceBreakdown,
 } from "../../shared/deal-status";
@@ -168,11 +172,98 @@ async function discardPendingDeal(
     .where(eq(schema.deals.id, dealId));
 }
 
+function resolveTransferWindow(
+  services: Services,
+  isPublic: boolean,
+  requested: number | undefined,
+): number {
+  const seconds = requested ?? defaultTransferWindowSeconds(isPublic);
+  const minWindow = services.config.demo
+    ? MIN_DEMO_TRANSFER_WINDOW_SECONDS
+    : MIN_TRANSFER_WINDOW_SECONDS;
+  if (seconds < minWindow || seconds > MAX_TRANSFER_WINDOW_SECONDS)
+    throw new AppError("INPUT_INVALID", {
+      issues: [
+        {
+          path: "transferWindowSeconds",
+          message: services.config.demo
+            ? "Pick a transfer window between 1 minute and 24 hours."
+            : "Pick a transfer window between 2 hours and 24 hours.",
+        },
+      ],
+    });
+  return seconds;
+}
+
+function pendingDealValues(params: {
+  id: string;
+  userId: string;
+  verification: EmailVerificationRow;
+  ticket: EmailVerificationRow["tickets"][number];
+  nullifier: Hex32;
+  priceCents: number;
+  chainId: number;
+  escrowAddress: string;
+  onchainDealId: Hex32;
+  isPublic: boolean;
+  transferWindowSeconds: number;
+}) {
+  const { verification, ticket } = params;
+  const money = priceBreakdown(params.priceCents);
+  return {
+    id: params.id,
+    sellerUserId: params.userId,
+    listingVerificationId: verification.id,
+    listingSeatIndex: ticket.index,
+    provider: verification.provider,
+    eventNameDisplay: verification.eventNameDisplay,
+    eventNameCanonical: verification.eventNameCanonical,
+    eventDate: verification.eventDate,
+    eventDay: verification.eventDay,
+    venueDisplay: verification.venueDisplay,
+    sectionDisplay: ticket.sectionDisplay,
+    rowDisplay: ticket.rowDisplay,
+    seatDisplay: ticket.seatDisplay,
+    section: ticket.section,
+    row: ticket.row,
+    seat: ticket.seat,
+    seatHash: ticket.seatHash,
+    eventKeyHash: verification.eventKeyHash,
+    listingNullifier: params.nullifier,
+    sellerNameHintHash: verification.nameHintHash,
+    priceCents: params.priceCents,
+    feeBps: FEE_BPS,
+    feeCents: money.feeCents,
+    sellerPayoutCents: money.sellerPayoutCents,
+    comparisonFeeBps: COMPARISON_FEE_BPS,
+    comparisonFeeCents: money.comparisonFeeCents,
+    savingsCents: money.savingsCents,
+    chainId: params.chainId,
+    escrowAddress: params.escrowAddress,
+    onchainDealId: params.onchainDealId,
+    isPublic: params.isPublic,
+    transferWindowSeconds: params.transferWindowSeconds,
+  };
+}
+
 export async function createDeal(
   services: Services,
   user: SessionUser,
-  input: { verificationId: string; seatIndex: number; priceCents: number; isPublic?: boolean },
+  input: {
+    verificationId: string;
+    seatIndex: number;
+    priceCents: number;
+    isPublic?: boolean;
+    transferWindowSeconds?: number;
+  },
 ): Promise<{ deal: DealViewT; shareUrl: string }> {
+  const isPublic = input.isPublic ?? false;
+  const transferWindowSeconds = resolveTransferWindow(
+    services,
+    isPublic,
+    input.transferWindowSeconds,
+  );
+
   const nowMs = await chainNowMs(services);
   const verification = await loadVerification(services, user, input.verificationId, nowMs);
   if (isEventPast(verification.eventDay, Math.floor(nowMs / 1000)))
@@ -190,40 +281,22 @@ export async function createDeal(
 
   const id = nanoid();
   const ref = refFromDealId(id);
-  const money = priceBreakdown(input.priceCents);
-  await insertPendingDeal(services, {
-    id,
-    sellerUserId: user.id,
-    listingVerificationId: verification.id,
-    listingSeatIndex: ticket.index,
-    provider: verification.provider,
-    eventNameDisplay: verification.eventNameDisplay,
-    eventNameCanonical: verification.eventNameCanonical,
-    eventDate: verification.eventDate,
-    eventDay: verification.eventDay,
-    venueDisplay: verification.venueDisplay,
-    sectionDisplay: ticket.sectionDisplay,
-    rowDisplay: ticket.rowDisplay,
-    seatDisplay: ticket.seatDisplay,
-    section: ticket.section,
-    row: ticket.row,
-    seat: ticket.seat,
-    seatHash: ticket.seatHash,
-    eventKeyHash: verification.eventKeyHash,
-    listingNullifier: nullifier,
-    sellerNameHintHash: verification.nameHintHash,
-    priceCents: input.priceCents,
-    feeBps: FEE_BPS,
-    feeCents: money.feeCents,
-    sellerPayoutCents: money.sellerPayoutCents,
-    comparisonFeeBps: COMPARISON_FEE_BPS,
-    comparisonFeeCents: money.comparisonFeeCents,
-    savingsCents: money.savingsCents,
-    chainId: services.config.chainId,
-    escrowAddress: adapter.escrowAddress,
-    onchainDealId: adapter.computeDealId(sellerAddress, ref),
-    isPublic: input.isPublic ?? false,
-  });
+  await insertPendingDeal(
+    services,
+    pendingDealValues({
+      id,
+      userId: user.id,
+      verification,
+      ticket,
+      nullifier,
+      priceCents: input.priceCents,
+      chainId: services.config.chainId,
+      escrowAddress: adapter.escrowAddress,
+      onchainDealId: adapter.computeDealId(sellerAddress, ref),
+      isPublic,
+      transferWindowSeconds,
+    }),
+  );
   const listedSeq = await appendDealEvent(services.db, id, {
     type: "listed",
     payload: { type: "listed", priceCents: input.priceCents },
@@ -242,7 +315,12 @@ export async function createDeal(
     if (proved.status !== "ready") throw new AppError("SERVICE_UNAVAILABLE", { retryAt: null });
     const actor = await actorFor(services, user.id);
     const { tx } = await submitChainCall(services, { deal, userId: user.id }, () =>
-      adapter.openDeal(actor, { ref, amount: centsToUnits(input.priceCents), proof: proved.proof }),
+      adapter.openDeal(actor, {
+        ref,
+        amount: centsToUnits(input.priceCents),
+        proof: proved.proof,
+        transferWindowSeconds,
+      }),
     );
     await services.db.insert(schema.dealProofs).values({
       dealId: id,

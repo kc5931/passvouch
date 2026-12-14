@@ -214,7 +214,10 @@ export class LocalSimulatorEscrowAdapter implements EscrowAdapter, WalletProvide
     });
   }
 
-  async openDeal(actor: Actor, p: { ref: Hex32; amount: bigint; proof: Hex }) {
+  async openDeal(
+    actor: Actor,
+    p: { ref: Hex32; amount: bigint; proof: Hex; transferWindowSeconds?: number },
+  ) {
     const verified = await this.verify(p.proof, PROOF_KIND.ListingReceipt);
     return this.transact({
       name: "openDeal",
@@ -222,6 +225,9 @@ export class LocalSimulatorEscrowAdapter implements EscrowAdapter, WalletProvide
       ref: p.ref,
       amount: p.amount,
       verified,
+      ...(p.transferWindowSeconds === undefined
+        ? {}
+        : { transferWindowSeconds: p.transferWindowSeconds }),
     });
   }
 

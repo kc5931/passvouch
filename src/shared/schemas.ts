@@ -78,6 +78,7 @@ export const DealView = z.strictObject({
   sellerFirstName: z.string().max(64),
   sellerCompletedSwaps: z.number().int().min(0),
   isPublic: z.boolean(),
+  transferWindowSeconds: z.number().int().min(60).max(86_400),
   money: Money,
   deadlines: z.strictObject({
     transferBy: IsoDate.nullable(),
@@ -460,6 +461,7 @@ export const procedureSchemas = {
       seatIndex: z.number().int().min(0).max(7),
       priceCents: PriceCents,
       isPublic: z.boolean().default(false),
+      transferWindowSeconds: z.number().int().min(60).max(86_400).optional(),
     }),
     output: z.strictObject({ deal: DealView, shareUrl: z.string().url() }),
   },

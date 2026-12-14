@@ -11,6 +11,20 @@ export const VERIFICATION_TTL_SECONDS = 24 * 60 * 60;
 export const EVENT_GRACE_DAYS = 2;
 export const SECONDS_PER_DAY = 86_400;
 
+export const DEFAULT_PRIVATE_TRANSFER_WINDOW_SECONDS = 7200;
+export const DEFAULT_PUBLIC_TRANSFER_WINDOW_SECONDS = 43_200;
+export const MIN_TRANSFER_WINDOW_SECONDS = 7200;
+export const MIN_DEMO_TRANSFER_WINDOW_SECONDS = 60;
+export const MAX_TRANSFER_WINDOW_SECONDS = 86_400;
+export const DEMO_TRANSFER_WINDOW_SECONDS = 120;
+export const TRANSFER_WINDOW_PRESETS = [7200, 21_600, 43_200, 86_400] as const;
+
+export function defaultTransferWindowSeconds(isPublic: boolean): number {
+  return isPublic
+    ? DEFAULT_PUBLIC_TRANSFER_WINDOW_SECONDS
+    : DEFAULT_PRIVATE_TRANSFER_WINDOW_SECONDS;
+}
+
 export type TimerProfileName = "standard" | "demo";
 
 export interface TimerProfile {

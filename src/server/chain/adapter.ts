@@ -69,6 +69,11 @@ export interface OnchainDeal {
   buyerEmailCommitment: Hex32;
   recipientHintHash: Hex32;
   claimAcceptNullifier: Hex32;
+  /**
+   * Per-deal transfer window in seconds (simulator persistence); falls back to contract default
+   * when absent.
+   */
+  transferWindow?: number;
 }
 
 export type EscrowEvent =
@@ -167,7 +172,10 @@ export interface EscrowAdapter {
   listingNullifier(seatHash: Hex32, ownerEmailHash: Hex32): Hex32;
   acceptNullifier(emailNullifier: Hex32): Hex32;
 
-  openDeal(actor: Actor, p: { ref: Hex32; amount: bigint; proof: Hex }): Promise<TxOutcome>;
+  openDeal(
+    actor: Actor,
+    p: { ref: Hex32; amount: bigint; proof: Hex; transferWindowSeconds?: number },
+  ): Promise<TxOutcome>;
   fund(
     actor: Actor,
     p: { dealId: Hex32; amount: bigint; buyerEmailCommitment: Hex32; recipientHintHash: Hex32 },

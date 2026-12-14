@@ -15,6 +15,13 @@
       "when": 1797240589157,
       "tag": "0001_public_listings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797284400000,
+      "tag": "0002_transfer_window",
+      "breakpoints": true
     }
   ]
 }

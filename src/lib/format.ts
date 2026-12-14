@@ -77,6 +77,11 @@ function twoDigits(value: number): string {
 }
 
 /** Show the two most significant clock units. */
+export function formatTransferWindow(seconds: number): string {
+  if (seconds >= 3600 && seconds % 3600 === 0) return pluralize(seconds / 3600, "hour");
+  return pluralize(Math.max(1, Math.round(seconds / 60)), "minute");
+}
+
 export function formatRemaining(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const hours = Math.floor(total / 3600);

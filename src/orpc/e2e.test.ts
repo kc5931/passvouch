@@ -576,6 +576,7 @@ describe("public listings & seller swap count", () => {
     const s = await scene();
     const priv = await listDeal(s.sellerApi, fixtures.emls.ticketmasterReceipt, 25_000);
     expect(priv.deal.isPublic).toBe(false);
+    expect(priv.deal.transferWindowSeconds).toBe(7200);
     expect(priv.deal.sellerCompletedSwaps).toBe(0);
     expect((await s.visitorApi.deals.listPublic({})).items).toHaveLength(0);
 
@@ -590,6 +591,7 @@ describe("public listings & seller swap count", () => {
       isPublic: true,
     });
     expect(pub.deal.isPublic).toBe(true);
+    expect(pub.deal.transferWindowSeconds).toBe(43_200);
 
     const allPublic = await s.visitorApi.deals.listPublic({});
     expect(allPublic.items.map((d) => d.id)).toEqual([pub.deal.id]);
@@ -601,22 +603,53 @@ describe("public listings & seller swap count", () => {
 
     // Complete the private deal and verify sellerCompletedSwaps increments on the open public deal
     await s.buyerApi.wallet.claimTestnetFunds({});
-    await s.buyerApi.deals.fund({
+    const fundedPriv = await s.buyerApi.deals.fund({
       dealId: priv.deal.id,
       ticketEmail: BUYER_TRANSFER_EMAIL,
       ticketEmailConfirm: BUYER_TRANSFER_EMAIL,
     });
+    expect(
+      secondsOf(fundedPriv.deadlines.transferBy) - secondsOf(fundedPriv.timeline.fundedAt),
+    ).toBe(7200);
     await s.buyerApi.deals.confirmReceived({ dealId: priv.deal.id });
 
     const refreshed = await s.visitorApi.deals.getById({ dealId: pub.deal.id });
     expect(refreshed.sellerCompletedSwaps).toBe(1);
 
-    // Once funded, the public listing disappears from Open Swaps
-    await s.buyerApi.deals.fund({
+    // Once funded, the public listing uses its 12h transfer window and disappears from Open Swaps
+    const fundedPub = await s.buyerApi.deals.fund({
       dealId: pub.deal.id,
       ticketEmail: BUYER_TRANSFER_EMAIL,
       ticketEmailConfirm: BUYER_TRANSFER_EMAIL,
     });
+    expect(secondsOf(fundedPub.deadlines.transferBy) - secondsOf(fundedPub.timeline.fundedAt)).toBe(
+      43_200,
+    );
     expect((await s.visitorApi.deals.listPublic({})).items).toHaveLength(0);
+  });
+
+  it("lets sellers choose a custom transfer window per listing", async () => {
+    const s = await scene();
+    const verified = await s.sellerApi.deals.verifyListingEmail({
+      email: emlInput(fixtures.emls.ticketmasterReceipt),
+      priceCents: 25_000,
+    });
+    const created = await s.sellerApi.deals.create({
+      verificationId: verified.verificationId,
+      seatIndex: 0,
+      priceCents: 25_000,
+      isPublic: false,
+      transferWindowSeconds: 21_600,
+    });
+    expect(created.deal.transferWindowSeconds).toBe(21_600);
+    await s.buyerApi.wallet.claimTestnetFunds({});
+    const funded = await s.buyerApi.deals.fund({
+      dealId: created.deal.id,
+      ticketEmail: BUYER_TRANSFER_EMAIL,
+      ticketEmailConfirm: BUYER_TRANSFER_EMAIL,
+    });
+    expect(secondsOf(funded.deadlines.transferBy) - secondsOf(funded.timeline.fundedAt)).toBe(
+      21_600,
+    );
   });
 });

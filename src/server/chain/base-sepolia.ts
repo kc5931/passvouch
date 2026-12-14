@@ -215,7 +215,17 @@ export class BaseSepoliaEscrowAdapter implements EscrowAdapter, WalletProvider {
     return this.submit(sender, [{ to: this.escrowAddress, value: 0n, data }]);
   }
 
-  openDeal(actor: Actor, p: { ref: Hex32; amount: bigint; proof: Hex }) {
+  openDeal(
+    actor: Actor,
+    p: { ref: Hex32; amount: bigint; proof: Hex; transferWindowSeconds?: number },
+  ) {
+    if (p.transferWindowSeconds !== undefined)
+      return this.write(actor.address, "openDealWithWindow", [
+        p.ref,
+        p.amount,
+        BigInt(p.transferWindowSeconds),
+        p.proof,
+      ]);
     return this.write(actor.address, "openDeal", [p.ref, p.amount, p.proof]);
   }
 

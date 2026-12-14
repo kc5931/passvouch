@@ -117,6 +117,7 @@ contract PassVouchEscrow is Ownable2Step, ReentrancyGuard, Pausable, IZkEmailVer
 
     error ZeroAddress();
     error InvalidTimerConfig();
+    error InvalidTransferWindow(uint64 window);
     error DemoTimersForbidden(uint256 chainId);
     error DealNotFound(bytes32 dealId);
     error InvalidState(bytes32 dealId, uint8 current);
@@ -169,6 +170,8 @@ contract PassVouchEscrow is Ownable2Step, ReentrancyGuard, Pausable, IZkEmailVer
     uint256 internal constant LOCAL_CHAIN = 31_337;
 
     uint64 internal constant STANDARD_TRANSFER_WINDOW = 7200;
+    uint64 internal constant MIN_DEMO_TRANSFER_WINDOW = 60;
+    uint64 internal constant MAX_TRANSFER_WINDOW = 86_400;
     uint64 internal constant STANDARD_INSPECT_WINDOW = 14_400;
     uint64 internal constant STANDARD_CHALLENGE_WINDOW = 900;
     uint64 internal constant STANDARD_SETTLEMENT_GRACE = 1800;
@@ -186,6 +189,7 @@ contract PassVouchEscrow is Ownable2Step, ReentrancyGuard, Pausable, IZkEmailVer
     address public feeRecipient;
 
     mapping(bytes32 dealId => Deal) internal _deals;
+    mapping(bytes32 dealId => uint64) public dealTransferWindow;
     mapping(bytes32 listingNullifier => bytes32 dealId) public listingLockOf;
     mapping(bytes32 listingNullifier => bool) public listingBurned;
     mapping(bytes32 acceptNullifier => bool) public acceptNullifierUsed;
@@ -253,8 +257,29 @@ contract PassVouchEscrow is Ownable2Step, ReentrancyGuard, Pausable, IZkEmailVer
         whenNotPaused
         returns (bytes32 dealId)
     {
+        return _openDeal(ref, amount, transferWindow, proof);
+    }
+
+    function openDealWithWindow(bytes32 ref, uint128 amount, uint64 transferWindowSeconds, bytes calldata proof)
+        external
+        nonReentrant
+        whenNotPaused
+        returns (bytes32 dealId)
+    {
+        return _openDeal(ref, amount, transferWindowSeconds, proof);
+    }
+
+    function _openDeal(bytes32 ref, uint128 amount, uint64 customTransferWindow, bytes calldata proof)
+        internal
+        returns (bytes32 dealId)
+    {
         if (amount % CENT != 0) revert AmountNotWholeCents(amount);
         if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) revert AmountOutOfRange(amount);
+        uint64 minWindow =
+            (block.chainid == BASE_SEPOLIA || block.chainid == LOCAL_CHAIN) ? MIN_DEMO_TRANSFER_WINDOW : STANDARD_TRANSFER_WINDOW;
+        if (customTransferWindow < minWindow || customTransferWindow > MAX_TRANSFER_WINDOW) {
+            revert InvalidTransferWindow(customTransferWindow);
+        }
 
         EmailClaim memory c = verifier.verifyEmail(ProofKind.ListingReceipt, proof);
         _requireKind(c, ProofKind.ListingReceipt);
@@ -282,6 +307,7 @@ contract PassVouchEscrow is Ownable2Step, ReentrancyGuard, Pausable, IZkEmailVer
         d.eventKeyHash = c.eventKeyHash;
         d.listingNullifier = n;
         d.sellerNameHintHash = c.nameHintHash;
+        dealTransferWindow[dealId] = customTransferWindow;
 
         emit DealOpened(
             dealId, msg.sender, ref, uint8(c.provider), amount, fee, c.seatHashes[0], c.eventKeyHash, n, c.eventDay
@@ -305,7 +331,9 @@ contract PassVouchEscrow is Ownable2Step, ReentrancyGuard, Pausable, IZkEmailVer
         if (lockedBy != bytes32(0)) revert SeatInEscrow(n, lockedBy);
 
         uint64 nowTs = uint64(block.timestamp);
-        uint64 windowEnd = nowTs + transferWindow;
+        uint64 window = dealTransferWindow[dealId];
+        if (window == 0) window = transferWindow;
+        uint64 windowEnd = nowTs + window;
         listingLockOf[n] = dealId;
         fundedDealBySeat[d.seatHash] = dealId;
         d.state = DealState.Funded;

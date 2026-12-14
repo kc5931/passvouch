@@ -147,6 +147,7 @@ export async function buildDealView(
     sellerFirstName: await sellerFirstName(db, deal.sellerUserId),
     sellerCompletedSwaps: await sellerCompletedSwaps(db, deal.sellerUserId),
     isPublic: deal.isPublic,
+    transferWindowSeconds: deal.transferWindowSeconds,
     money: {
       priceCents: deal.priceCents,
       feeCents: deal.feeCents,

@@ -2,11 +2,18 @@ import { Field } from "@base-ui/react/field";
 import { Input } from "@base-ui/react/input";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 
+import { PillGroup } from "~/components/ui/pills";
+import { InlineError } from "~/components/ui/status";
 import { formatDollars, parsePriceInput, PRICE_RANGE_COPY } from "~/lib/money";
 import { cn } from "~/lib/utils";
-import { priceBreakdown } from "~/shared/deal-status";
+import {
+  DEMO_TRANSFER_WINDOW_SECONDS,
+  TRANSFER_WINDOW_PRESETS,
+  priceBreakdown,
+} from "~/shared/deal-status";
 
 export interface SeatChoice {
   index: number;
@@ -147,4 +154,66 @@ export function PriceField({
       )}
     </Field.Root>
   );
+}
+
+/** Seller transfer-window picker: defaults to 2h for private links and 12h for Open Swaps. */
+export function TransferWindowField({
+  value,
+  demo,
+  isPublic,
+  onChange,
+}: {
+  value: number;
+  demo: boolean;
+  isPublic: boolean;
+  onChange: (seconds: number) => void;
+}) {
+  const options = [
+    ...(demo ? [{ value: String(DEMO_TRANSFER_WINDOW_SECONDS), label: "2m demo" }] : []),
+    ...TRANSFER_WINDOW_PRESETS.map((seconds) => ({
+      value: String(seconds),
+      label: `${seconds / 3600} hr`,
+    })),
+  ];
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-pv-body font-bold tracking-[-0.02em]">Time to send the ticket</p>
+      <PillGroup
+        className="self-start"
+        label="Time to send the ticket"
+        onValueChange={(next) => onChange(Number(next))}
+        options={options}
+        value={String(value)}
+      />
+      <p className="text-pv-small text-pv-muted">
+        {isPublic
+          ? "Open Swaps listings default to 12 hours so you have time to send after someone buys."
+          : "Link-only swaps default to 2 hours for live handoffs. Change it anytime before creating."}
+      </p>
+    </div>
+  );
+}
+
+/** Handles multi-seat selection or the all-seats-already-listed empty state. */
+export function SeatStep({
+  seats,
+  seatIndex,
+  onChange,
+}: {
+  seats: readonly SeatChoice[];
+  seatIndex: number | null;
+  onChange: (index: number) => void;
+}) {
+  const open = seats.filter((seat) => !seat.alreadyListed);
+  if (open.length === 0)
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <InlineError message="Every seat on this receipt is already listed." />
+        <Link className="text-pv-note font-bold underline underline-offset-4" to="/swaps">
+          Go to My Swaps
+        </Link>
+      </div>
+    );
+  if (seats.length === 1) return null;
+  return <SeatPicker onChange={onChange} seats={seats} value={seatIndex} />;
 }

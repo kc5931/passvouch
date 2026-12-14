@@ -10,6 +10,7 @@ import { Button, buttonStyles } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ui/dialog";
 import { InlineError, LiveStatus } from "~/components/ui/status";
 import { toApiFailure } from "~/lib/errors";
+import { formatTransferWindow } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { api, dealQuery, keys, PUBLIC_PREFIX } from "~/lib/queries";
 import { useDealStream } from "~/lib/use-deal-stream";
@@ -66,7 +67,9 @@ export function ShareState({ deal: initial, shareUrl }: { deal: DealViewT; share
             <p className="text-pv-lead text-pv-muted">
               {deal.isPublic
                 ? "Anyone browsing Open Swaps can find it, and anyone with the link can buy."
-                : "Only people with the link can see it. Send it to the fan you're selling to."}
+                : "Only people with the link can see it. Send it to the fan you're selling to."}{" "}
+              You have {formatTransferWindow(deal.transferWindowSeconds)} to send the ticket once
+              someone pays.
             </p>
             <LiveStatus>{preparing ? "Preparing your link" : "Your link is ready"}</LiveStatus>
             <ShareLink shareUrl={shareUrl} preparing={preparing} />{" "}

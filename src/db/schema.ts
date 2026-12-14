@@ -234,6 +234,7 @@ export const deals = sqliteTable(
     resolvedType: text("resolved_type", { enum: RESOLVED_TYPES }),
     resolvedReason: text("resolved_reason", { enum: RESOLVED_REASONS }),
     isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
+    transferWindowSeconds: integer("transfer_window_seconds").notNull().default(7200),
     ...lifecycle(),
   },
   (t) => [
@@ -257,6 +258,7 @@ export const deals = sqliteTable(
         sql`${t.isPublic} = 1 AND ${t.openedAt} IS NOT NULL AND ${t.fundedAt} IS NULL AND ${t.resolvedAt} IS NULL AND ${t.deletedAt} IS NULL`,
       ),
     check("deals_price_range", sql`${t.priceCents} BETWEEN 100 AND 1000000`),
+    check("deals_transfer_window_range", sql`${t.transferWindowSeconds} BETWEEN 60 AND 86400`),
     check("deals_fee_split", sql`${t.feeCents} + ${t.sellerPayoutCents} = ${t.priceCents}`),
     check("deals_resolved_type", sql`(${t.resolvedAt} IS NULL) = (${t.resolvedType} IS NULL)`),
     check(

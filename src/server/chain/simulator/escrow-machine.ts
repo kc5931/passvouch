@@ -50,7 +50,14 @@ export interface MachineContext extends Omit<ChainScope, "escrowAddress"> {
 }
 
 export type Call =
-  | { name: "openDeal"; caller: Address; ref: Hex32; amount: bigint; verified: VerifyOutcome }
+  | {
+      name: "openDeal";
+      caller: Address;
+      ref: Hex32;
+      amount: bigint;
+      verified: VerifyOutcome;
+      transferWindowSeconds?: number;
+    }
   | {
       name: "fund";
       caller: Address;
@@ -205,6 +212,8 @@ function openDeal(run: Run, call: Extract<Call, { name: "openDeal" }>): void {
   const dealId = computeDealId(context, call.caller, call.ref);
   if ((state.deals[dealId]?.state ?? STATE.None) !== STATE.None) fail("DealAlreadyExists", dealId);
   const fee = feeOf(call.amount);
+  const transferWindow = call.transferWindowSeconds ?? context.timers.transferWindow;
+  if (transferWindow < 60 || transferWindow > 86_400) fail("InvalidTransferWindow", transferWindow);
   state.deals[dealId] = {
     seller: call.caller,
     buyer: asAddress("0x0000000000000000000000000000000000000000"),
@@ -231,6 +240,7 @@ function openDeal(run: Run, call: Extract<Call, { name: "openDeal" }>): void {
     buyerEmailCommitment: ZERO_HASH,
     recipientHintHash: ZERO_HASH,
     claimAcceptNullifier: ZERO_HASH,
+    transferWindow,
   };
   run.events.push({
     name: "DealOpened",
@@ -263,7 +273,7 @@ function fund(run: Run, call: Extract<Call, { name: "fund" }>): void {
   deal.buyerEmailCommitment = call.buyerEmailCommitment;
   deal.recipientHintHash = call.recipientHintHash;
   deal.fundedAt = now;
-  deal.transferWindowEndsAt = now + context.timers.transferWindow;
+  deal.transferWindowEndsAt = now + (deal.transferWindow ?? context.timers.transferWindow);
   deal.state = STATE.Funded;
   transfer(state, call.caller, context.escrowAddress, deal.amount);
   run.events.push({

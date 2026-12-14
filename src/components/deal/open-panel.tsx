@@ -6,7 +6,7 @@ import { Checkout } from "~/components/deal/checkout";
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { Button } from "~/components/ui/button";
 import { useViewerId } from "~/lib/auth";
-import { pluralize, ticketProvider } from "~/lib/format";
+import { formatTransferWindow, pluralize, ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import type { DealViewT } from "~/shared/schemas";
 
@@ -64,8 +64,10 @@ export function OpenPanel({ deal, fund, startInCheckout }: OpenPanelProps) {
       </div>
       <p className="bg-pv-mint text-pv-note order-4 flex items-start gap-3 rounded-[14px] p-4 @min-[920px]/flow:order-none">
         <ShieldCheck aria-hidden className="text-pv-fern size-5 shrink-0" />
-        Your payment stays on hold until the seat is verified, and refunds in full if the transfer
-        window expires.
+        {deal.sellerFirstName || "The seller"} has{" "}
+        {formatTransferWindow(deal.transferWindowSeconds)} to send the ticket after you pay. Your
+        payment stays on hold until the seat is verified, and refunds in full if the transfer window
+        expires.
       </p>
       <div className="bg-pv-white py-2 max-[919px]:sticky max-[919px]:top-0 max-[919px]:z-10 [@media(max-height:500px)]:static">
         <Button
