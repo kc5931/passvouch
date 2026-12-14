@@ -15,11 +15,14 @@ import { instantMs, useNow } from "~/lib/use-countdown";
 import type { DealViewT } from "~/shared/schemas";
 
 function sellerHeading(deal: DealViewT): { title: string; body: string } {
+  const isDemo = deal.ticket.provider === "demo";
   switch (deal.status) {
     case "funded":
       return {
         title: "Send the ticket",
-        body: "The buyer has paid. Transfer the ticket in the ticket app, then mark it sent here.",
+        body: isDemo
+          ? "The buyer paid with test dollars. Select I sent the ticket below to continue the demo, or upload a demo acceptance email."
+          : "The buyer has paid. Transfer the ticket in the ticket app, then mark it sent here.",
       };
     case "transferred":
       return {

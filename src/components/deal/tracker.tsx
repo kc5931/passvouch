@@ -16,19 +16,22 @@ import type { DealViewT } from "~/shared/schemas";
 
 function buyerHeading(deal: DealViewT): { title: string; body: string } {
   const seller = deal.sellerFirstName || "the seller";
-  const invitation = { axs: "an AXS", demo: "a demo", ticketmaster: "a Ticketmaster" }[
-    deal.ticket.provider
-  ];
+  const isDemo = deal.ticket.provider === "demo";
+  const providerTransfer = deal.ticket.provider === "axs" ? "an AXS" : "a Ticketmaster";
   switch (deal.status) {
     case "funded":
       return {
         title: `Waiting for ${seller}`,
-        body: `Watch for ${invitation} invitation${deal.transferTo ? ` at ${deal.transferTo}` : " by email"}.`,
+        body: isDemo
+          ? `This is a demo swap, so no real email goes to ${deal.transferTo ?? "your inbox"}. Switch to Sam Seller in the top bar to mark the ticket sent, or let the timer finish to test a refund.`
+          : `Watch for ${providerTransfer} transfer email${deal.transferTo ? ` at ${deal.transferTo}` : ""}.`,
       };
     case "transferred":
       return {
         title: "Check your ticket",
-        body: `Check ${formatSeatLine(deal.ticket)} in ${PROVIDER_LABEL[deal.ticket.provider]} before accepting. Confirm here only after you receive the ticket.`,
+        body: isDemo
+          ? `${seller} marked ${formatSeatLine(deal.ticket)} sent in demo mode. Confirm to release test funds, or choose Wrong seat? to test a dispute refund.`
+          : `Check ${formatSeatLine(deal.ticket)} in ${PROVIDER_LABEL[deal.ticket.provider]} before accepting. Confirm here only after you receive the ticket.`,
       };
     case "refundable":
       return {
