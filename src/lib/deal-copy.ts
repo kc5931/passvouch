@@ -49,6 +49,8 @@ export function statusTag(status: DealStatus, role: Role): { label: string; tone
       return { label: "Refunded", tone: "muted" };
     case "cancelled":
       return { label: "Cancelled", tone: "muted" };
+    default:
+      return { label: "Open", tone: "muted" };
   }
 }
 
@@ -82,5 +84,7 @@ export function resolutionCopy(
         : "The seller cancelled this listing.";
     case "seller_refunded":
       return "The seller refunded the payment.";
+    default:
+      return "This swap has ended.";
   }
 }

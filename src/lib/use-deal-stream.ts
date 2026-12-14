@@ -54,7 +54,7 @@ export function useDealStream(dealId: string, enabled = true): DealStreamState {
   const [state, setState] = useState<DealStreamState>({ reconnecting: false, closed: null });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
     let lastSeq = 0;
     const source = new EventSource(`/api/deals/${dealId}/stream`, { withCredentials: true });
 

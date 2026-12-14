@@ -153,7 +153,7 @@ function SearchField({
   }, [value]);
 
   useEffect(() => {
-    if (draft === lastCommitted.current) return;
+    if (draft === lastCommitted.current) return undefined;
     const timer = setTimeout(() => {
       lastCommitted.current = draft;
       onCommit(draft);

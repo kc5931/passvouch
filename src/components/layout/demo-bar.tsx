@@ -19,10 +19,12 @@ export function DemoBar() {
   function choose(persona: Persona) {
     if (persona === current || switchPersona.isPending) return;
     switchPersona.mutate(persona, {
-      onSuccess: async () => {
-        await queryClient.refetchQueries({ type: "active" });
-        await router.invalidate();
-        sileo.success({ title: `Signed in as ${PERSONAS[persona].name}` });
+      onSuccess: () => {
+        void (async () => {
+          await queryClient.refetchQueries({ type: "active" });
+          await router.invalidate();
+          sileo.success({ title: `Signed in as ${PERSONAS[persona].name}` });
+        })();
       },
       onError: () =>
         sileo.error({ title: "Couldn't switch people", description: "Try again in a moment." }),

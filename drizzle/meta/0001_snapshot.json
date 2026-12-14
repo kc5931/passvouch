@@ -109,17 +109,12 @@
       "indexes": {
         "account_user_id_idx": {
           "name": "account_user_id_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         },
         "account_provider_account_idx": {
           "name": "account_provider_account_idx",
-          "columns": [
-            "provider_id",
-            "account_id"
-          ],
+          "columns": ["provider_id", "account_id"],
           "isUnique": true
         }
       },
@@ -128,12 +123,8 @@
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "cascade"
         }
@@ -192,10 +183,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "chain_sync_cursors_chain_id_escrow_address_pk": {
-          "columns": [
-            "chain_id",
-            "escrow_address"
-          ],
+          "columns": ["chain_id", "escrow_address"],
           "name": "chain_sync_cursors_chain_id_escrow_address_pk"
         }
       },
@@ -300,18 +288,12 @@
       "indexes": {
         "deal_events_deal_seq_idx": {
           "name": "deal_events_deal_seq_idx",
-          "columns": [
-            "deal_id",
-            "seq"
-          ],
+          "columns": ["deal_id", "seq"],
           "isUnique": true
         },
         "deal_events_tx_log_idx": {
           "name": "deal_events_tx_log_idx",
-          "columns": [
-            "tx_hash",
-            "log_index"
-          ],
+          "columns": ["tx_hash", "log_index"],
           "isUnique": true,
           "where": "\"deal_events\".\"tx_hash\" IS NOT NULL"
         }
@@ -321,12 +303,8 @@
           "name": "deal_events_deal_id_deals_id_fk",
           "tableFrom": "deal_events",
           "tableTo": "deals",
-          "columnsFrom": [
-            "deal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deal_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         },
@@ -334,12 +312,8 @@
           "name": "deal_events_actor_user_id_user_id_fk",
           "tableFrom": "deal_events",
           "tableTo": "user",
-          "columnsFrom": [
-            "actor_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "cascade"
         }
@@ -453,27 +427,19 @@
       "indexes": {
         "deal_proofs_verification_accepted_idx": {
           "name": "deal_proofs_verification_accepted_idx",
-          "columns": [
-            "email_verification_id"
-          ],
+          "columns": ["email_verification_id"],
           "isUnique": true,
           "where": "\"deal_proofs\".\"role\" IN ('claim','dispute') AND \"deal_proofs\".\"resolved_type\" = 'accepted'"
         },
         "deal_proofs_deal_role_accepted_idx": {
           "name": "deal_proofs_deal_role_accepted_idx",
-          "columns": [
-            "deal_id",
-            "role"
-          ],
+          "columns": ["deal_id", "role"],
           "isUnique": true,
           "where": "\"deal_proofs\".\"resolved_type\" = 'accepted'"
         },
         "deal_proofs_deal_created_idx": {
           "name": "deal_proofs_deal_created_idx",
-          "columns": [
-            "deal_id",
-            "created_at"
-          ],
+          "columns": ["deal_id", "created_at"],
           "isUnique": false
         }
       },
@@ -482,12 +448,8 @@
           "name": "deal_proofs_deal_id_deals_id_fk",
           "tableFrom": "deal_proofs",
           "tableTo": "deals",
-          "columnsFrom": [
-            "deal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deal_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         },
@@ -495,12 +457,8 @@
           "name": "deal_proofs_email_verification_id_email_verifications_id_fk",
           "tableFrom": "deal_proofs",
           "tableTo": "email_verifications",
-          "columnsFrom": [
-            "email_verification_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["email_verification_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         },
@@ -508,12 +466,8 @@
           "name": "deal_proofs_submitted_by_user_id_user_id_fk",
           "tableFrom": "deal_proofs",
           "tableTo": "user",
-          "columnsFrom": [
-            "submitted_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["submitted_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         }
@@ -901,57 +855,40 @@
       "indexes": {
         "deals_onchain_deal_id_idx": {
           "name": "deals_onchain_deal_id_idx",
-          "columns": [
-            "onchain_deal_id"
-          ],
+          "columns": ["onchain_deal_id"],
           "isUnique": true
         },
         "deals_listing_nullifier_active_idx": {
           "name": "deals_listing_nullifier_active_idx",
-          "columns": [
-            "listing_nullifier"
-          ],
+          "columns": ["listing_nullifier"],
           "isUnique": true,
           "where": "\"deals\".\"resolved_at\" IS NULL AND \"deals\".\"deleted_at\" IS NULL"
         },
         "deals_seller_created_idx": {
           "name": "deals_seller_created_idx",
-          "columns": [
-            "seller_user_id",
-            "\"created_at\" DESC"
-          ],
+          "columns": ["seller_user_id", "\"created_at\" DESC"],
           "isUnique": false
         },
         "deals_buyer_created_idx": {
           "name": "deals_buyer_created_idx",
-          "columns": [
-            "buyer_user_id",
-            "\"created_at\" DESC"
-          ],
+          "columns": ["buyer_user_id", "\"created_at\" DESC"],
           "isUnique": false
         },
         "deals_keeper_refundable_idx": {
           "name": "deals_keeper_refundable_idx",
-          "columns": [
-            "refundable_at"
-          ],
+          "columns": ["refundable_at"],
           "isUnique": false,
           "where": "\"deals\".\"resolved_at\" IS NULL AND \"deals\".\"claim_initiated_at\" IS NULL AND \"deals\".\"funded_at\" IS NOT NULL"
         },
         "deals_keeper_claim_idx": {
           "name": "deals_keeper_claim_idx",
-          "columns": [
-            "claim_window_ends_at"
-          ],
+          "columns": ["claim_window_ends_at"],
           "isUnique": false,
           "where": "\"deals\".\"resolved_at\" IS NULL AND \"deals\".\"claim_initiated_at\" IS NOT NULL"
         },
         "deals_public_open_idx": {
           "name": "deals_public_open_idx",
-          "columns": [
-            "\"created_at\" DESC",
-            "\"id\" DESC"
-          ],
+          "columns": ["\"created_at\" DESC", "\"id\" DESC"],
           "isUnique": false,
           "where": "\"deals\".\"is_public\" = 1 AND \"deals\".\"opened_at\" IS NOT NULL AND \"deals\".\"funded_at\" IS NULL AND \"deals\".\"resolved_at\" IS NULL AND \"deals\".\"deleted_at\" IS NULL"
         }
@@ -961,12 +898,8 @@
           "name": "deals_seller_user_id_user_id_fk",
           "tableFrom": "deals",
           "tableTo": "user",
-          "columnsFrom": [
-            "seller_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["seller_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         },
@@ -974,12 +907,8 @@
           "name": "deals_buyer_user_id_user_id_fk",
           "tableFrom": "deals",
           "tableTo": "user",
-          "columnsFrom": [
-            "buyer_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["buyer_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         },
@@ -987,12 +916,8 @@
           "name": "deals_listing_verification_id_email_verifications_id_fk",
           "tableFrom": "deals",
           "tableTo": "email_verifications",
-          "columnsFrom": [
-            "listing_verification_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["listing_verification_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         }
@@ -1200,17 +1125,12 @@
       "indexes": {
         "email_verifications_email_nullifier_unique": {
           "name": "email_verifications_email_nullifier_unique",
-          "columns": [
-            "email_nullifier"
-          ],
+          "columns": ["email_nullifier"],
           "isUnique": true
         },
         "email_verifications_user_created_idx": {
           "name": "email_verifications_user_created_idx",
-          "columns": [
-            "user_id",
-            "\"created_at\" DESC"
-          ],
+          "columns": ["user_id", "\"created_at\" DESC"],
           "isUnique": false
         }
       },
@@ -1219,12 +1139,8 @@
           "name": "email_verifications_user_id_user_id_fk",
           "tableFrom": "email_verifications",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         }
@@ -1303,16 +1219,12 @@
       "indexes": {
         "session_token_unique": {
           "name": "session_token_unique",
-          "columns": [
-            "token"
-          ],
+          "columns": ["token"],
           "isUnique": true
         },
         "session_user_id_idx": {
           "name": "session_user_id_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -1321,12 +1233,8 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "cascade"
         }
@@ -1534,10 +1442,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "sim_logs_block_number_log_index_pk": {
-          "columns": [
-            "block_number",
-            "log_index"
-          ],
+          "columns": ["block_number", "log_index"],
           "name": "sim_logs_block_number_log_index_pk"
         }
       },
@@ -1660,9 +1565,7 @@
       "indexes": {
         "user_email_unique": {
           "name": "user_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "isUnique": true
         }
       },
@@ -1727,9 +1630,7 @@
       "indexes": {
         "verification_identifier_idx": {
           "name": "verification_identifier_idx",
-          "columns": [
-            "identifier"
-          ],
+          "columns": ["identifier"],
           "isUnique": false
         }
       },
@@ -1830,19 +1731,13 @@
       "indexes": {
         "wallets_user_chain_idx": {
           "name": "wallets_user_chain_idx",
-          "columns": [
-            "user_id",
-            "chain_id"
-          ],
+          "columns": ["user_id", "chain_id"],
           "isUnique": true,
           "where": "\"wallets\".\"deleted_at\" IS NULL"
         },
         "wallets_chain_address_idx": {
           "name": "wallets_chain_address_idx",
-          "columns": [
-            "chain_id",
-            "address"
-          ],
+          "columns": ["chain_id", "address"],
           "isUnique": true
         }
       },
@@ -1851,12 +1746,8 @@
           "name": "wallets_user_id_user_id_fk",
           "tableFrom": "wallets",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "cascade"
         }
