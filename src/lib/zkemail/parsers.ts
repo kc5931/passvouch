@@ -1,127 +1,187 @@
+// provider templates and extractors share one set of regex helpers
+/* oxlint-disable max-lines */
 import { Temporal } from "temporal-polyfill";
 
+import { asHex32 } from "../../server/chain/brands";
+import {
+  CanonError,
+  MASK_POLICY,
+  bytesToText,
+  canonDate,
+  canonEventName,
+  canonSeatField,
+  eventKeyHash,
+  emailNullifier,
+  expandSeats,
+  nameHintHash,
+  normEmail,
+  recipientHintHashFromMasked,
+  seatHash,
+  keccakText,
+} from "../../shared/canonical";
+import type { Hex32, ProviderName } from "../../shared/canonical";
 import { extractAddress } from "./dkim";
-import { extractReadableText } from "./mime";
-import { normalizeSeat } from "./normalize";
+import { extractReadableBody } from "./mime";
 import type {
-  BuyerDisputeEmail,
   DkimResult,
-  EventIdentity,
-  ListingReceipt,
+  EmailKindName,
   ParseFailureReason,
   ParseResult,
-  SeatLocation,
-  SellerClaimEmail,
-  TicketProvider,
+  ProviderKey,
+  VerifiedEmail,
+  VerifiedTicket,
 } from "./types";
-
-export * from "./hashes";
-export * from "./normalize";
-
-const PROVIDERS = ["ticketmaster", "axs"] as const;
 
 type VerifiedDkim = Extract<DkimResult, { ok: true }>;
 
-/** Sender domains per provider. Unverified assumption until a real .eml confirms the From domains. */
-const PROVIDER_DOMAINS: Record<TicketProvider, readonly string[]> = {
-  ticketmaster: ["ticketmaster.com"],
-  axs: ["axs.com"],
+export { MASK_POLICY };
+
+/** DKIM `d=` allowlist per provider. FIXTURE-PENDING values. */
+export const PROVIDER_DOMAINS: Record<ProviderKey, readonly string[]> = {
+  ticketmaster: ["ticketmaster.com", "email.ticketmaster.com"],
+  axs: ["axs.com", "email.axs.com"],
+  demo: ["demo-mail.passvouch.app"],
 };
 
-interface Template {
-  order: RegExp;
-  event: RegExp;
-  date: RegExp;
-  venue: RegExp;
-  seat: RegExp;
+export const DEMO_DKIM_DOMAIN = "demo-mail.passvouch.app";
+export const DEMO_DKIM_SELECTOR = "pv1";
+
+export const PROVIDER_NAME: Record<ProviderKey, ProviderName> = {
+  ticketmaster: "TICKETMASTER",
+  axs: "AXS",
+  demo: "DEMO",
+};
+
+export function allowedDkimDomains(allowDemo: boolean): string[] {
+  const providers: ProviderKey[] = allowDemo
+    ? ["ticketmaster", "axs", "demo"]
+    : ["ticketmaster", "axs"];
+  return providers.flatMap((provider) => PROVIDER_DOMAINS[provider]);
 }
 
-/**
- * Body extractors per provider. Layouts are modelled on the public email shape (labelled lines) and
- * are the single place to retune once real Ticketmaster/AXS samples arrive.
- */
-const SEAT_PATTERN =
-  /Sec(?:tion)?\.?\s*:?\s*([A-Z0-9]+)\W+Row\s*:?\s*([A-Z0-9]+)\W+Seats?\s*:?\s*(\d+(?:\s*(?:-|,|to)\s*\d+)*)/i;
-
-const TEMPLATES: Record<TicketProvider, Template> = {
-  ticketmaster: {
-    order: /Order\s*(?:#|No\.?|Number)\s*:?\s*([A-Z0-9][A-Z0-9\-/]{3,})/i,
-    event: /^[ \t]*Event:[ \t]*(.+?)[ \t]*$/im,
-    date: /^[ \t]*Date:[ \t]*(.+?)[ \t]*$/im,
-    venue: /^[ \t]*(?:Venue|Location):[ \t]*(.+?)[ \t]*$/im,
-    seat: SEAT_PATTERN,
-  },
-  axs: {
-    order: /(?:Order|Confirmation)\s*(?:#|No\.?|Number)\s*:?\s*([A-Z0-9][A-Z0-9\-/]{3,})/i,
-    event: /^[ \t]*Event:[ \t]*(.+?)[ \t]*$/im,
-    date: /^[ \t]*Date:[ \t]*(.+?)[ \t]*$/im,
-    venue: /^[ \t]*(?:Venue|Location):[ \t]*(.+?)[ \t]*$/im,
-    seat: SEAT_PATTERN,
-  },
-};
-
-const SELLER_MARKER = /accepted\s+your\s+(?:tickets?|transfer)/i;
-const BUYER_MARKER = /you(?:'ve|\s+have)?\s+accepted/i;
-
-const MONTHS: Record<string, string> = {
-  jan: "01",
-  feb: "02",
-  mar: "03",
-  apr: "04",
-  may: "05",
-  jun: "06",
-  jul: "07",
-  aug: "08",
-  sep: "09",
-  oct: "10",
-  nov: "11",
-  dec: "12",
-};
-
-export function detectProvider(fromHeader: string | undefined): TicketProvider | null {
-  const domain = extractAddress(fromHeader ?? "")?.split("@")[1];
-  if (!domain) return null;
-  for (const provider of PROVIDERS)
-    if (
-      PROVIDER_DOMAINS[provider].some(
-        (allowed) => domain === allowed || domain.endsWith(`.${allowed}`),
-      )
-    )
-      return provider;
+export function providerOfDomain(domain: string): ProviderKey | null {
+  for (const provider of ["ticketmaster", "axs", "demo"] as const)
+    if (PROVIDER_DOMAINS[provider].includes(domain)) return provider;
   return null;
 }
 
-function failure<T>(reason: ParseFailureReason): ParseResult<T> {
-  return { ok: false, reason };
+/** Subject classifiers per provider and kind. FIXTURE-PENDING. */
+const TICKETMASTER_SUBJECTS: Record<EmailKindName, RegExp> = {
+  listing_receipt:
+    /(order (confirmation|confirmed)|you got (the )?tickets|your tickets are (ready|confirmed))/i,
+  seller_transfer_accepted:
+    /(transfer(red)? .*accepted|accepted your (ticket )?transfer|tickets? (have|has) been accepted)/i,
+  buyer_transfer_accepted:
+    /(you('ve| have) accepted|tickets? (are )?in your account|transfer complete)/i,
+};
+
+const AXS_SUBJECTS: Record<EmailKindName, RegExp> = {
+  listing_receipt: /(order confirmation|your axs order|you're going)/i,
+  seller_transfer_accepted: /(transfer (was )?accepted|accepted your tickets)/i,
+  buyer_transfer_accepted: /(you('ve| have) accepted|tickets? added to your account)/i,
+};
+
+const SUBJECTS: Record<ProviderKey, Record<EmailKindName, RegExp>> = {
+  ticketmaster: TICKETMASTER_SUBJECTS,
+  axs: AXS_SUBJECTS,
+  demo: TICKETMASTER_SUBJECTS,
+};
+
+const KIND_ORDER: readonly EmailKindName[] = [
+  "buyer_transfer_accepted",
+  "seller_transfer_accepted",
+  "listing_receipt",
+];
+
+export function classifySubject(provider: ProviderKey, subject: string): EmailKindName | null {
+  return KIND_ORDER.find((kind) => SUBJECTS[provider][kind].test(subject)) ?? null;
 }
 
-function parseEventDate(text: string): string | null {
-  const match =
-    /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})(?:[^\d]+(\d{1,2}):(\d{2})\s*(AM|PM)?)?/i.exec(
-      text,
-    );
-  if (!match) return null;
-  const month = MONTHS[match[1]?.toLowerCase() ?? ""];
-  if (!month) return null;
-  const day = (match[2] ?? "").padStart(2, "0");
-  const meridiem = match[6]?.toUpperCase();
-  let hour = Number(match[4] ?? "0");
-  if (meridiem === "PM" && hour < 12) hour += 12;
-  if (meridiem === "AM" && hour === 12) hour = 0;
-  return `${match[3]}-${month}-${day}T${String(hour).padStart(2, "0")}:${match[5] ?? "00"}`;
+const MONTH_WORD = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\b/i;
+const LABELLED_DATE = /^\s*(?:event\s+)?(?:date|when)\s*[:-]\s*(.+?)\s*$/im;
+const NOT_EVENT_DATE = /order|placed|purchas|received|sent on/i;
+
+function extractEventName(text: string, heading: string | null): string | null {
+  const labelled = /^\s*Event\s*[:-]\s*(.+?)\s*$/im.exec(text)?.[1];
+  if (labelled) return labelled;
+  const intro = /You got (?:the )?tickets to[ \t]*[:-]?[ \t]*\n?[ \t]*([^\n]+)/i.exec(text)?.[1];
+  if (intro) return intro.replace(/[!.]\s*$/, "").trim();
+  return heading?.replace(/^You got (?:the )?tickets to\s*/i, "").replace(/[!.]\s*$/, "") || null;
 }
 
-/** Parses an RFC 5322 `Date` header to a UTC instant string without the legacy `Date` API. */
+function extractDateLine(text: string): string | null {
+  const labelled = LABELLED_DATE.exec(text)?.[1];
+  if (labelled) return labelled;
+  return (
+    text
+      .split("\n")
+      .find(
+        (line) => MONTH_WORD.test(line) && /\b\d{4}\b/.test(line) && !NOT_EVENT_DATE.test(line),
+      ) ?? null
+  );
+}
+
+function extractVenue(text: string): string | null {
+  return /^\s*(?:Venue|Location|Where)\s*[:-]\s*(.+?)\s*$/im.exec(text)?.[1] ?? null;
+}
+
+const SEAT_BLOCK =
+  /\bSec(?:tion)?\b\.?\s*:?\s*([^,|\n]+?)\s*[,|]?\s*\bRow\b\.?\s*:?\s*([^,|\n]+?)\s*[,|]?\s*\bSeats?\b\.?\s*:?\s*([^\n|]+)/gi;
+
+interface RawSeat {
+  sectionDisplay: string;
+  rowDisplay: string;
+  seatDisplay: string;
+}
+
+function extractRawSeats(text: string): RawSeat[] {
+  const seats: RawSeat[] = [];
+  for (const block of text.matchAll(SEAT_BLOCK)) {
+    const [, section = "", row = "", list = ""] = block;
+    for (const seat of expandSeats(list.trim()))
+      seats.push({ sectionDisplay: section.trim(), rowDisplay: row.trim(), seatDisplay: seat });
+  }
+  return seats;
+}
+
+function toTickets(
+  provider: ProviderName,
+  eventName: string,
+  eventDate: string,
+  raw: readonly RawSeat[],
+): VerifiedTicket[] {
+  if (raw.length > 8) throw new CanonError("EMAIL_TICKET_UNSUPPORTED", "more than 8 seats");
+  return raw.map((seat, index) => {
+    const section = bytesToText(canonSeatField(seat.sectionDisplay, "section"));
+    const row = bytesToText(canonSeatField(seat.rowDisplay, "row"));
+    const seatField = bytesToText(canonSeatField(seat.seatDisplay, "seat"));
+    return {
+      index,
+      ...seat,
+      section,
+      row,
+      seat: seatField,
+      seatHash: seatHash(provider, eventName, eventDate, { section, row, seat: seatField }),
+    };
+  });
+}
+
+function failure<T>(reason: ParseFailureReason, extra?: object): ParseResult<T> {
+  return { ok: false, stage: "parse", reason, ...extra };
+}
+
+/** Parses a seconds timestamp from an RFC 5322 `Date` header without the legacy `Date` API. */
 export function parseHeaderDate(value: string): string | null {
+  const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
   const match =
     /(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|GMT|UTC|Z)?/.exec(
       value,
     );
-  const month = MONTHS[match?.[2]?.toLowerCase() ?? ""];
-  if (!match || !month) return null;
+  const month = months.indexOf(match?.[2]?.toLowerCase() ?? "") + 1;
+  if (!match || month === 0) return null;
   const zone = match[7] ?? "+0000";
   const offset = /^[+-]/.test(zone) ? `${zone.slice(0, 3)}:${zone.slice(3)}` : "+00:00";
-  const iso = `${match[3]}-${month}-${(match[1] ?? "").padStart(2, "0")}T${match[4]}:${match[5]}:${match[6] ?? "00"}${offset}`;
+  const iso = `${match[3]}-${String(month).padStart(2, "0")}-${(match[1] ?? "").padStart(2, "0")}T${match[4]}:${match[5]}:${match[6] ?? "00"}${offset}`;
   try {
     return Temporal.Instant.from(iso).toString();
   } catch {
@@ -129,120 +189,116 @@ export function parseHeaderDate(value: string): string | null {
   }
 }
 
-function extractEvent(template: Template, text: string): ParseResult<EventIdentity> {
-  const name = template.event.exec(text)?.[1]?.trim();
-  if (!name) return failure("missing-event");
-  const dateLine = template.date.exec(text)?.[1];
-  const startsAtLocal = dateLine ? parseEventDate(dateLine) : null;
-  if (!startsAtLocal) return failure("missing-date");
-  return {
-    ok: true,
-    value: { name, startsAtLocal, venue: template.venue.exec(text)?.[1]?.trim() ?? null },
-  };
-}
-
-function extractSeat(template: Template, text: string): ParseResult<SeatLocation> {
-  const match = template.seat.exec(text);
-  if (!match?.[1] || !match[2] || !match[3]) return failure("missing-seat");
-  return { ok: true, value: normalizeSeat({ section: match[1], row: match[2], seat: match[3] }) };
-}
-
-interface ReadyEmail {
-  provider: TicketProvider;
-  template: Template;
-  text: string;
-}
-
-function prepare(dkim: VerifiedDkim): ParseResult<ReadyEmail> {
-  const provider = detectProvider(dkim.signed.first("from"));
-  if (!provider) return failure("unknown-provider");
-  return {
-    ok: true,
-    value: {
-      provider,
-      template: TEMPLATES[provider],
-      text: extractReadableText(dkim.headers, dkim.body),
-    },
-  };
-}
-
-export function parseListingReceipt(dkim: VerifiedDkim): ParseResult<ListingReceipt> {
-  const ready = prepare(dkim);
-  if (!ready.ok) return ready;
-  const { provider, template, text } = ready.value;
-  if (SELLER_MARKER.test(text) || BUYER_MARKER.test(text)) return failure("wrong-email-kind");
-  const orderId = template.order.exec(text)?.[1];
-  if (!orderId) return failure("missing-order-id");
-  const event = extractEvent(template, text);
-  if (!event.ok) return event;
-  const seat = extractSeat(template, text);
-  if (!seat.ok) return seat;
-  return {
-    ok: true,
-    value: {
-      kind: "listing-receipt",
-      provider,
-      orderId: orderId.toUpperCase(),
-      event: event.value,
-      seat: seat.value,
-    },
-  };
-}
-
-function signedAcceptanceTime(dkim: VerifiedDkim): ParseResult<string> {
+function emailTimestampSeconds(dkim: VerifiedDkim): number | null {
+  if (dkim.signedAt)
+    return Math.floor(Temporal.Instant.from(dkim.signedAt).epochMilliseconds / 1000);
   const header = dkim.signed.first("date");
-  if (!header || !dkim.signed.first("message-id")) return failure("unsigned-required-header");
-  const iso = parseHeaderDate(header);
-  return iso ? { ok: true, value: iso } : failure("unsigned-required-header");
+  const iso = header ? parseHeaderDate(header) : null;
+  return iso ? Math.floor(Temporal.Instant.from(iso).epochMilliseconds / 1000) : null;
 }
 
-export function parseSellerClaim(dkim: VerifiedDkim): ParseResult<SellerClaimEmail> {
-  const ready = prepare(dkim);
-  if (!ready.ok) return ready;
-  const { provider, template, text } = ready.value;
-  if (!SELLER_MARKER.test(text)) return failure("wrong-email-kind");
-  const event = extractEvent(template, text);
-  if (!event.ok) return event;
-  const acceptedAt = signedAcceptanceTime(dkim);
-  if (!acceptedAt.ok) return acceptedAt;
-  const masked =
-    /([A-Za-z0-9._*+-]+@[A-Za-z0-9.*-]+)\s+(?:has\s+)?accepted/i.exec(text)?.[1] ?? null;
+export interface ParseOptions {
+  /** Whether `demo-mail.passvouch.app` counts as a provider (testnet and simulator only). */
+  allowDemo: boolean;
+  expectedKind?: EmailKindName;
+  rawSha256: string;
+}
+
+function signedHeaders(dkim: VerifiedDkim): { subject: string; to: string; date: string } | null {
+  const subject = dkim.signed.first("subject");
+  const to = dkim.signed.first("to");
+  const date = dkim.signed.first("date");
+  return subject !== undefined && to && date ? { subject, to, date } : null;
+}
+
+/**
+ * Classifies the verified email and extracts its §5.3 fields, canonicalizes (§5.2) and hashes
+ * (§1.5). Only DKIM-signed header instances are trusted.
+ */
+export function parseVerifiedEmail(
+  dkim: VerifiedDkim,
+  options: ParseOptions,
+): ParseResult<VerifiedEmail> {
+  const provider = providerOfDomain(dkim.domain);
+  if (!provider || (provider === "demo" && !options.allowDemo)) return failure("unknown-provider");
+  const headers = signedHeaders(dkim);
+  const timestamp = emailTimestampSeconds(dkim);
+  if (!headers || timestamp === null) return failure("unsigned-required-header");
+  const detected = classifySubject(provider, headers.subject);
+  if (options.expectedKind && detected !== options.expectedKind)
+    return failure("wrong-email-kind", { expected: options.expectedKind, detected });
+  if (!detected) return failure("wrong-email-kind", { detected: null });
+  try {
+    return buildEmail(dkim, provider, detected, headers.to, timestamp, options);
+  } catch (error) {
+    if (error instanceof CanonError)
+      return failure(
+        error.code === "EMAIL_TICKET_UNSUPPORTED" ? "ticket-unsupported" : "missing-event",
+      );
+    throw error;
+  }
+}
+
+function buildEmail(
+  dkim: VerifiedDkim,
+  provider: ProviderKey,
+  kind: EmailKindName,
+  toHeader: string,
+  emailTimestamp: number,
+  options: ParseOptions,
+): ParseResult<VerifiedEmail> {
+  const { text, heading } = extractReadableBody(dkim.headers, dkim.body);
+  const providerName = PROVIDER_NAME[provider];
+  const eventName = extractEventName(text, heading);
+  if (!eventName) return failure("missing-event");
+  const dateLine = extractDateLine(text);
+  if (!dateLine) return failure("missing-date");
+  const date = canonDate(dateLine);
+  const eventNameCanonical = bytesToText(canonEventName(eventName));
+  const rawSeats = extractRawSeats(text);
+  if (kind !== "seller_transfer_accepted" && rawSeats.length === 0) return failure("missing-seat");
+  const tickets = toTickets(providerName, eventNameCanonical, date.iso, rawSeats);
+  const toAddress = extractAddress(toHeader);
+  if (!toAddress) return failure("missing-recipient");
+  const maskedRecipient =
+    /(?:accepted by|sent to)\s*:?\s*([A-Za-z0-9._%+\-*•·]+@[A-Za-z0-9.\-*•·]+)/i
+      .exec(text)?.[1]
+      ?.replace(/\.$/, "");
+  const greeting = /^\s*Hi\s+([^,\n]+),/im.exec(text)?.[1];
+  const sender = /\bfrom ([A-Za-z][^\n]*?) (?:has )?sent\b/i.exec(text)?.[1];
+  const nameSource =
+    kind === "listing_receipt" ? greeting : kind === "buyer_transfer_accepted" ? sender : null;
   return {
     ok: true,
     value: {
-      kind: "seller-transfer-accepted",
+      kind,
       provider,
-      event: event.value,
-      maskedRecipient: masked,
-      acceptedAtIso: acceptedAt.value,
+      providerName,
+      dkimDomain: dkim.domain,
+      dkimSelector: dkim.selector,
+      dkimPublicKeyHash: asHex32(dkim.publicKeyHash),
+      rawSha256: options.rawSha256,
+      emailNullifier: emailNullifier(dkim.signature),
+      emailTimestamp,
+      toEmailHash: keccakText(normEmail(toAddress)),
+      eventNameDisplay: eventName,
+      eventNameCanonical,
+      eventDate: date.iso,
+      eventDay: date.day,
+      venueDisplay: extractVenue(text),
+      eventKeyHash: eventKeyHash(providerName, eventNameCanonical, date.iso),
+      tickets,
+      recipientHintHash:
+        kind === "seller_transfer_accepted" && maskedRecipient
+          ? recipientHintHashFromMasked(maskedRecipient)
+          : null,
+      nameHintHash: nameSource ? nonZero(nameHintHash(nameSource)) : null,
     },
   };
 }
 
-export function parseBuyerDispute(dkim: VerifiedDkim): ParseResult<BuyerDisputeEmail> {
-  const ready = prepare(dkim);
-  if (!ready.ok) return ready;
-  const { provider, template, text } = ready.value;
-  if (!BUYER_MARKER.test(text)) return failure("wrong-email-kind");
-  const event = extractEvent(template, text);
-  if (!event.ok) return event;
-  const seat = extractSeat(template, text);
-  if (!seat.ok) return seat;
-  const acceptedAt = signedAcceptanceTime(dkim);
-  if (!acceptedAt.ok) return acceptedAt;
-  const recipient = dkim.signed.first("to");
-  if (!recipient) return failure("unsigned-required-header");
-  const buyerEmail = extractAddress(recipient);
-  if (!buyerEmail) return failure("missing-recipient");
-  return {
-    ok: true,
-    value: {
-      kind: "buyer-transfer-accepted",
-      provider,
-      event: event.value,
-      seat: seat.value,
-      buyerEmail,
-      acceptedAtIso: acceptedAt.value,
-    },
-  };
+const ZERO = `0x${"0".repeat(64)}`;
+
+function nonZero(hash: Hex32): Hex32 | null {
+  return hash === ZERO ? null : hash;
 }

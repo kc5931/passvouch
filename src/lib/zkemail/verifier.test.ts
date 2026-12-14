@@ -1,10 +1,10 @@
 import { keccak256, toBytes } from "viem";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { buyerEmailHash, nameHintHash, recipientHintHash } from "../../shared/canonical";
 import { buildFixtureSet } from "./fixtures";
 import type { FixtureSet } from "./fixtures";
-import { compareSeats, computeBuyerEmailHash, computeSeatHash } from "./parsers";
-import { verifyBuyerDispute, verifyListingReceipt, verifySellerClaim } from "./verifier";
+import { verifyEmail } from "./verifier";
 
 let fixtures: FixtureSet;
 
@@ -12,215 +12,149 @@ beforeAll(async () => {
   fixtures = await buildFixtureSet();
 });
 
-function context() {
-  return { resolver: fixtures.resolver };
+function real() {
+  return { resolver: fixtures.resolver, allowDemo: false };
 }
 
-function claimExpectations() {
-  return {
-    eventKey: fixtures.scenario.ticketmasterEventKey,
-    lockedAtIso: fixtures.scenario.lockedAtIso,
-  };
-}
+const SEAT_PREIMAGE = "TICKETMASTER|ZACH BRYAN THE QUITTIN TIME TOUR|2026-06-20|112|14|7";
 
-function disputeExpectations() {
-  return { ...claimExpectations(), buyerEmail: fixtures.scenario.buyerEmail };
-}
-
-describe("fixture case 1: Ticketmaster order receipt", () => {
-  it("verifies DKIM and extracts event, seat and order", async () => {
-    const result = await verifyListingReceipt(fixtures.emls.ticketmasterReceipt, context());
-    expect(result).toMatchObject({
-      ok: true,
-      dkimDomain: "ticketmaster.com",
-      dkimSelector: "tm2026",
-    });
-    if (!result.ok) return;
-    expect(result.email).toMatchObject({
-      provider: "ticketmaster",
-      orderId: "41-12345/NCA",
-      event: {
-        name: "Zach Bryan: The Quittin Time Tour",
-        startsAtLocal: "2026-06-20T19:30",
-        venue: "Oracle Park, San Francisco, CA",
-      },
-      seat: fixtures.scenario.agreedSeat,
-    });
-  });
-
-  it("produces deterministic hashes with an independently derivable preimage", async () => {
-    const first = await verifyListingReceipt(fixtures.emls.ticketmasterReceipt, context());
-    const second = await verifyListingReceipt(fixtures.emls.ticketmasterReceipt, context());
-    if (!first.ok || !second.ok) throw new Error("expected both verifications to pass");
-    expect(first.hashes).toEqual(second.hashes);
-    const seatPreimage = `passvouch.seat.v1|ticketmaster|${fixtures.scenario.ticketmasterEventKey}|112|14|7`;
-    expect(first.hashes.seatHash).toBe(keccak256(toBytes(seatPreimage)));
-    const nullifierPreimage = `passvouch.listing.v1|ticketmaster|41-12345/NCA|${first.hashes.seatHash}`;
-    expect(first.hashes.listingNullifier).toBe(keccak256(toBytes(nullifierPreimage)));
-    expect(first.hashes.listingNullifier).toMatch(/^0x[0-9a-f]{64}$/);
-  });
-
-  it("rejects a receipt for a different event than the listing expects", async () => {
-    const result = await verifyListingReceipt(fixtures.emls.ticketmasterReceipt, context(), {
-      eventKey: fixtures.scenario.axsEventKey,
-    });
-    expect(result).toMatchObject({ ok: false, stage: "policy", reason: "event-mismatch" });
-  });
-});
-
-describe("fixture case 2: AXS order receipt", () => {
-  it("verifies and extracts the AXS layout", async () => {
-    const result = await verifyListingReceipt(fixtures.emls.axsReceipt, context());
-    expect(result).toMatchObject({ ok: true, dkimDomain: "axs.com" });
-    if (!result.ok) return;
-    expect(result.email).toMatchObject({
-      provider: "axs",
-      orderId: "AXS-7765120934",
-      event: { name: "Phoebe Bridgers", startsAtLocal: "2026-08-14T20:00" },
-      seat: { section: "14", row: "22", seat: "5" },
-    });
-  });
-
-  it("gives different nullifiers to different providers and orders", async () => {
-    const tm = await verifyListingReceipt(fixtures.emls.ticketmasterReceipt, context());
-    const axs = await verifyListingReceipt(fixtures.emls.axsReceipt, context());
-    if (!tm.ok || !axs.ok) throw new Error("expected both verifications to pass");
-    expect(tm.hashes.listingNullifier).not.toBe(axs.hashes.listingNullifier);
-    expect(tm.hashes.seatHash).not.toBe(axs.hashes.seatHash);
-  });
-});
-
-describe("fixture case 3: seller Transfer Accepted (anti-ghosting claim)", () => {
-  it("verifies a post-lock acceptance and yields an accept nullifier", async () => {
-    const result = await verifySellerClaim(
-      fixtures.emls.sellerTransferAccepted,
-      context(),
-      claimExpectations(),
-    );
+describe("Ticketmaster order receipt (listing_receipt)", () => {
+  it("verifies DKIM and extracts canonical event, seat, owner and name hint", async () => {
+    const result = await verifyEmail(fixtures.emls.ticketmasterReceipt, real(), "listing_receipt");
     expect(result).toMatchObject({ ok: true });
     if (!result.ok) return;
-    expect(result.email).toMatchObject({
+    const { email } = result;
+    expect(email).toMatchObject({
+      kind: "listing_receipt",
       provider: "ticketmaster",
-      maskedRecipient: "f***@e***.com",
-      acceptedAtIso: "2026-05-03T14:05:00Z",
+      dkimDomain: "ticketmaster.com",
+      dkimSelector: "tm2026",
+      eventNameDisplay: "Zach Bryan: The Quittin Time Tour",
+      eventNameCanonical: "ZACH BRYAN THE QUITTIN TIME TOUR",
+      eventDate: "2026-06-20",
+      venueDisplay: "Oracle Park, San Francisco, CA",
+      emailTimestamp: fixtures.scenario.signedAtSeconds,
     });
-    expect(result.hashes.acceptNullifier).toMatch(/^0x[0-9a-f]{64}$/);
-    const again = await verifySellerClaim(
-      fixtures.emls.sellerTransferAccepted,
-      context(),
-      claimExpectations(),
+    expect(email.tickets).toHaveLength(1);
+    expect(email.tickets[0]).toMatchObject({ index: 0, section: "112", row: "14", seat: "7" });
+    expect(email.tickets[0]?.seatHash).toBe(keccak256(toBytes(SEAT_PREIMAGE)));
+    expect(email.toEmailHash).toBe(buyerEmailHash("seller@example.com"));
+    expect(email.nameHintHash).toBe(nameHintHash("Pat"));
+    expect(email.recipientHintHash).toBeNull();
+    expect(email.eventKeyHash).toBe(
+      keccak256(toBytes("TICKETMASTER|ZACH BRYAN THE QUITTIN TIME TOUR|2026-06-20")),
     );
-    expect(again.ok && again.hashes).toEqual(result.hashes);
   });
 
-  it("rejects an acceptance that predates the escrow lock", async () => {
-    const result = await verifySellerClaim(fixtures.emls.sellerTransferAccepted, context(), {
-      ...claimExpectations(),
-      lockedAtIso: "2026-05-04T00:00:00Z",
-    });
-    expect(result).toMatchObject({ ok: false, stage: "policy", reason: "accepted-before-lock" });
+  it("is deterministic and binds the nullifier to the RSA signature", async () => {
+    const first = await verifyEmail(fixtures.emls.ticketmasterReceipt, real());
+    const second = await verifyEmail(fixtures.emls.ticketmasterReceipt, real());
+    const other = await verifyEmail(fixtures.emls.sellerTransferAccepted, real());
+    if (!first.ok || !second.ok || !other.ok) throw new Error("expected verification to pass");
+    expect(first.email).toEqual(second.email);
+    expect(first.email.emailNullifier).not.toBe(other.email.emailNullifier);
   });
 
-  it("rejects an acceptance for another event", async () => {
-    const result = await verifySellerClaim(fixtures.emls.sellerTransferAccepted, context(), {
-      ...claimExpectations(),
-      eventKey: fixtures.scenario.axsEventKey,
+  it("reports a kind mismatch with expected and detected kinds", async () => {
+    const result = await verifyEmail(
+      fixtures.emls.ticketmasterReceipt,
+      real(),
+      "seller_transfer_accepted",
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      stage: "parse",
+      reason: "wrong-email-kind",
+      expected: "seller_transfer_accepted",
+      detected: "listing_receipt",
     });
-    expect(result).toMatchObject({ ok: false, stage: "policy", reason: "event-mismatch" });
+  });
+});
+
+describe("AXS order receipt", () => {
+  it("verifies and keeps providers apart in every hash", async () => {
+    const axs = await verifyEmail(fixtures.emls.axsReceipt, real(), "listing_receipt");
+    const tm = await verifyEmail(fixtures.emls.ticketmasterReceipt, real());
+    if (!axs.ok || !tm.ok) throw new Error("expected verification to pass");
+    expect(axs.email).toMatchObject({
+      provider: "axs",
+      eventNameCanonical: "PHOEBE BRIDGERS",
+      eventDate: "2026-08-14",
+    });
+    expect(axs.email.tickets[0]).toMatchObject({ section: "14", row: "22", seat: "5" });
+    expect(axs.email.tickets[0]?.seatHash).not.toBe(tm.email.tickets[0]?.seatHash);
+    expect(axs.email.eventKeyHash).not.toBe(tm.email.eventKeyHash);
+  });
+});
+
+describe("demo-mail.passvouch.app sender", () => {
+  it("is accepted only when the demo provider is enabled", async () => {
+    const allowed = await verifyEmail(fixtures.emls.demoReceipt, { ...real(), allowDemo: true });
+    expect(allowed).toMatchObject({ ok: true, email: { provider: "demo", providerName: "DEMO" } });
+    expect(await verifyEmail(fixtures.emls.demoReceipt, real())).toMatchObject({
+      ok: false,
+      stage: "dkim",
+      reason: "domain-not-allowed",
+    });
+  });
+});
+
+describe("seller Transfer Accepted (anti-ghosting claim)", () => {
+  it("extracts the masked recipient hint matching the server-side mask", async () => {
+    const result = await verifyEmail(
+      fixtures.emls.sellerTransferAccepted,
+      real(),
+      "seller_transfer_accepted",
+    );
+    if (!result.ok) throw new Error(`expected pass, got ${JSON.stringify(result)}`);
+    expect(result.email.recipientHintHash).toBe(
+      recipientHintHash(fixtures.scenario.buyer, "TICKETMASTER"),
+    );
+    expect(result.email.tickets).toEqual([]);
   });
 
   it("refuses to treat a receipt or buyer email as a seller claim", async () => {
-    const receipt = await verifySellerClaim(
-      fixtures.emls.ticketmasterReceipt,
-      context(),
-      claimExpectations(),
+    const results = await Promise.all(
+      [fixtures.emls.ticketmasterReceipt, fixtures.emls.buyerTransferAcceptedMatching].map((eml) =>
+        verifyEmail(eml, real(), "seller_transfer_accepted"),
+      ),
     );
-    const buyer = await verifySellerClaim(
-      fixtures.emls.buyerTransferAcceptedMatching,
-      context(),
-      claimExpectations(),
-    );
-    expect(receipt).toMatchObject({ ok: false, stage: "parse", reason: "wrong-email-kind" });
-    expect(buyer).toMatchObject({ ok: false, stage: "parse", reason: "wrong-email-kind" });
+    for (const result of results)
+      expect(result).toMatchObject({ ok: false, stage: "parse", reason: "wrong-email-kind" });
   });
 });
 
-describe("fixture cases 4 and 5: buyer Transfer Accepted dispute proofs", () => {
-  it("matching seat: verifies and shows no seller fraud", async () => {
-    const result = await verifyBuyerDispute(
+describe("buyer Transfer Accepted (dispute proof)", () => {
+  it("matching seat: same seat hash as the listing", async () => {
+    const listing = await verifyEmail(fixtures.emls.ticketmasterReceipt, real());
+    const buyer = await verifyEmail(
       fixtures.emls.buyerTransferAcceptedMatching,
-      context(),
-      disputeExpectations(),
+      real(),
+      "buyer_transfer_accepted",
     );
-    expect(result).toMatchObject({ ok: true });
-    if (!result.ok) return;
-    expect(result.email).toMatchObject({
-      buyerEmail: "fan.buyer@example.com",
-      acceptedAtIso: "2026-05-03T14:01:12Z",
-      seat: fixtures.scenario.agreedSeat,
-    });
-    expect(compareSeats(fixtures.scenario.agreedSeat, result.email.seat)).toEqual({
-      sellerFraud: false,
-      differences: [],
-    });
-    expect(result.hashes.buyerEmailHash).toBe(computeBuyerEmailHash("  FAN.buyer@example.COM "));
+    if (!listing.ok || !buyer.ok) throw new Error("expected verification to pass");
+    expect(buyer.email.tickets[0]?.seatHash).toBe(listing.email.tickets[0]?.seatHash);
+    expect(buyer.email.toEmailHash).toBe(buyerEmailHash(fixtures.scenario.buyer));
+    expect(buyer.email.nameHintHash).toBe(nameHintHash("Pat"));
   });
 
-  it("wrong seat: proves the delivered seat differs from the agreed seat", async () => {
-    const result = await verifyBuyerDispute(
-      fixtures.emls.buyerTransferAcceptedWrongSeat,
-      context(),
-      disputeExpectations(),
-    );
-    expect(result).toMatchObject({ ok: true });
-    if (!result.ok) return;
-    expect(result.email.seat).toEqual(fixtures.scenario.wrongSeat);
-    expect(compareSeats(fixtures.scenario.agreedSeat, result.email.seat)).toEqual({
-      sellerFraud: true,
-      differences: ["section", "row"],
-    });
-    const agreedHash = computeSeatHash(
-      "ticketmaster",
-      result.email.event,
-      fixtures.scenario.agreedSeat,
-    );
-    expect(result.hashes.seatHash).not.toBe(agreedHash);
-  });
-
-  it("gives each acceptance email its own accept nullifier", async () => {
-    const matching = await verifyBuyerDispute(
-      fixtures.emls.buyerTransferAcceptedMatching,
-      context(),
-      disputeExpectations(),
-    );
-    const wrong = await verifyBuyerDispute(
-      fixtures.emls.buyerTransferAcceptedWrongSeat,
-      context(),
-      disputeExpectations(),
-    );
-    if (!matching.ok || !wrong.ok) throw new Error("expected both verifications to pass");
-    expect(matching.hashes.acceptNullifier).not.toBe(wrong.hashes.acceptNullifier);
-  });
-
-  it("rejects a dispute proof signed for a different buyer email", async () => {
-    const result = await verifyBuyerDispute(
-      fixtures.emls.buyerTransferAcceptedMatching,
-      context(),
-      {
-        ...disputeExpectations(),
-        buyerEmail: "someone.else@example.com",
-      },
-    );
-    expect(result).toMatchObject({ ok: false, stage: "policy", reason: "buyer-email-mismatch" });
+  it("wrong seat: proves a different seat hash, each email with its own nullifier", async () => {
+    const listing = await verifyEmail(fixtures.emls.ticketmasterReceipt, real());
+    const wrong = await verifyEmail(fixtures.emls.buyerTransferAcceptedWrongSeat, real());
+    const matching = await verifyEmail(fixtures.emls.buyerTransferAcceptedMatching, real());
+    if (!listing.ok || !wrong.ok || !matching.ok) throw new Error("expected verification to pass");
+    expect(wrong.email.tickets[0]).toMatchObject({ section: "214", row: "3", seat: "7" });
+    expect(wrong.email.tickets[0]?.seatHash).not.toBe(listing.email.tickets[0]?.seatHash);
+    expect(wrong.email.emailNullifier).not.toBe(matching.email.emailNullifier);
   });
 });
 
-describe("fixture case 6: tampered body", () => {
+describe("tampered email", () => {
   it("fails DKIM on the body hash", async () => {
-    const result = await verifySellerClaim(fixtures.emls.tamperedBody, context(), {
-      eventKey: fixtures.scenario.ticketmasterEventKey,
-      lockedAtIso: fixtures.scenario.lockedAtIso,
+    expect(await verifyEmail(fixtures.emls.tamperedBody, real())).toMatchObject({
+      ok: false,
+      stage: "dkim",
+      reason: "body-hash-mismatch",
     });
-    expect(result).toMatchObject({ ok: false, stage: "dkim", reason: "body-hash-mismatch" });
   });
 });

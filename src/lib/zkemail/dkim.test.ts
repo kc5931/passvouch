@@ -10,16 +10,13 @@ import {
   verifyDkim,
 } from "./dkim";
 import { base64Encode } from "./encoding";
-import { buildFixtureSet, createDkimSigner, signMessage } from "./fixtures";
+import { buildFixtureSet } from "./fixtures";
 import type { FixtureSet } from "./fixtures";
-import { compareSeats, parseHeaderDate } from "./parsers";
-import { verifyListingReceipt, verifySellerClaim } from "./verifier";
+import { parseHeaderDate } from "./parsers";
+import { createDkimSigner, signMessage } from "./signer";
+import { verifyEmail } from "./verifier";
 
 let fixtures: FixtureSet;
-
-function tmMessageId(local: string): string {
-  return `<${local}@email.ticketmaster.com>`;
-}
 
 beforeAll(async () => {
   fixtures = await buildFixtureSet();
@@ -27,6 +24,22 @@ beforeAll(async () => {
 
 function context() {
   return { resolver: fixtures.resolver };
+}
+
+function message(
+  subject: string,
+  lines: string[],
+  id: string,
+  from = "Ticketmaster <noreply@email.ticketmaster.com>",
+) {
+  return {
+    from,
+    to: "seller@example.com",
+    subject,
+    date: "Sun, 03 May 2026 14:05:00 +0000",
+    messageId: `<${id}@email.ticketmaster.com>`,
+    lines,
+  };
 }
 
 describe("RFC 6376 canonicalization", () => {
@@ -55,8 +68,17 @@ describe("DKIM attack resistance", () => {
       "To: fan.buyer@example.com",
       "To: attacker@example.com",
     );
-    const result = await verifyDkim(forged, context());
-    expect(result).toMatchObject({ ok: false, reason: "signature-mismatch" });
+    expect(await verifyDkim(forged, context())).toMatchObject({
+      ok: false,
+      reason: "signature-mismatch",
+    });
+  });
+
+  it("rejects a tampered body", async () => {
+    expect(await verifyDkim(fixtures.emls.tamperedBody, context())).toMatchObject({
+      ok: false,
+      reason: "body-hash-mismatch",
+    });
   });
 
   it("rejects an unknown selector and a revoked key", async () => {
@@ -89,15 +111,11 @@ describe("DKIM attack resistance", () => {
   });
 
   it("rejects body-length limited signatures that would allow appended content", async () => {
-    const message = {
-      from: "Ticketmaster <noreply@email.ticketmaster.com>",
-      to: "seller@example.com",
-      subject: "Transfer Accepted",
-      date: "Sun, 03 May 2026 14:05:00 +0000",
-      messageId: tmMessageId("limited-body"),
-      lines: ["Transfer Accepted"],
-    };
-    const eml = await signMessage(fixtures.signers.ticketmaster, message, { extraTags: "l=10" });
+    const eml = await signMessage(
+      fixtures.signers.ticketmaster,
+      message("Transfer Accepted", ["Transfer Accepted"], "limited-body"),
+      { extraTags: "l=10" },
+    );
     expect(await verifyDkim(eml, context())).toMatchObject({
       ok: false,
       reason: "unsupported-body-length-tag",
@@ -105,17 +123,11 @@ describe("DKIM attack resistance", () => {
   });
 
   it("rejects an expired signature", async () => {
-    const message = {
-      from: "Ticketmaster <noreply@email.ticketmaster.com>",
-      to: "seller@example.com",
-      subject: "Transfer Accepted",
-      date: "Sun, 03 May 2026 14:05:00 +0000",
-      messageId: tmMessageId("expiring"),
-      lines: ["Transfer Accepted"],
-    };
-    const eml = await signMessage(fixtures.signers.ticketmaster, message, {
-      expiresAtSeconds: 1_700_000_000,
-    });
+    const eml = await signMessage(
+      fixtures.signers.ticketmaster,
+      message("Transfer Accepted", ["Transfer Accepted"], "expiring"),
+      { expiresAtSeconds: 1_700_000_000 },
+    );
     expect(await verifyDkim(eml, { ...context(), nowMs: 1_800_000_000_000 })).toMatchObject({
       ok: false,
       reason: "signature-expired",
@@ -128,80 +140,59 @@ describe("DKIM attack resistance", () => {
 
 describe("DKIM header and policy attacks", () => {
   it("rejects a signing domain that is not aligned with From", async () => {
-    const message = {
-      from: "Ticketmaster <noreply@evil.example>",
-      to: "seller@example.com",
-      subject: "Transfer Accepted",
-      date: "Sun, 03 May 2026 14:05:00 +0000",
-      messageId: "<spoof@evil.example>",
-      lines: ["Transfer Accepted"],
-    };
-    const eml = await signMessage(fixtures.signers.ticketmaster, message);
+    const eml = await signMessage(
+      fixtures.signers.ticketmaster,
+      message("Transfer Accepted", ["x"], "spoof", "Ticketmaster <noreply@evil.example>"),
+    );
     expect(await verifyDkim(eml, context())).toMatchObject({
       ok: false,
       reason: "from-domain-misaligned",
     });
   });
 
-  it("rejects mail whose From is not Ticketmaster or AXS even with a valid own signature", async () => {
+  it("rejects a valid own signature from a domain outside the allowlist", async () => {
     const own = await createDkimSigner("evil.example", "s1");
     const resolver = createChainedKeyResolver(
       fixtures.resolver,
       createStaticKeyResolver({ "s1._domainkey.evil.example": own.publicKey }),
     );
-    const eml = await signMessage(own, {
-      from: "Ticketmaster <noreply@evil.example>",
-      to: "seller@example.com",
-      subject: "Your Order Is Confirmed",
-      date: "Tue, 14 Apr 2026 09:12:44 -0700",
-      messageId: "<spoof-receipt@evil.example>",
-      lines: [
-        "Order #: 99-99999/XYZ",
-        "Event: Zach Bryan: The Quittin Time Tour",
-        "Date: Sat, Jun 20, 2026 at 7:30 PM",
-        "Sec 112, Row 14, Seat 7",
-      ],
-    });
-    expect(await verifyListingReceipt(eml, { resolver })).toMatchObject({
+    const eml = await signMessage(
+      own,
+      message(
+        "Order Confirmed",
+        [
+          "Event: Zach Bryan: The Quittin Time Tour",
+          "Date: Sat, Jun 20, 2026",
+          "Sec 112, Row 14, Seat 7",
+        ],
+        "spoof-receipt",
+        "Ticketmaster <noreply@evil.example>",
+      ),
+    );
+    expect(await verifyEmail(eml, { resolver, allowDemo: true })).toMatchObject({
       ok: false,
-      stage: "parse",
-      reason: "unknown-provider",
+      stage: "dkim",
+      reason: "domain-not-allowed",
     });
   });
 
   it("ignores an injected duplicate Date header above the signed one", async () => {
     const forged = `Date: Mon, 01 Jan 2024 00:00:00 +0000\r\n${fixtures.emls.sellerTransferAccepted}`;
-    const result = await verifySellerClaim(forged, context(), {
-      eventKey: fixtures.scenario.ticketmasterEventKey,
-      lockedAtIso: fixtures.scenario.lockedAtIso,
-    });
-    expect(result).toMatchObject({ ok: true });
-    expect(result.ok && result.email.acceptedAtIso).toBe("2026-05-03T14:05:00Z");
+    const result = await verifyEmail(forged, { ...context(), allowDemo: false });
+    expect(result.ok && result.email.emailTimestamp).toBe(fixtures.scenario.signedAtSeconds);
   });
 
-  it("refuses acceptance times from an unsigned Date header", async () => {
+  it("refuses emails whose Date header is not covered by the signature", async () => {
     const eml = await signMessage(
       fixtures.signers.ticketmaster,
-      {
-        from: "Ticketmaster <noreply@email.ticketmaster.com>",
-        to: "seller@example.com",
-        subject: "Transfer Accepted",
-        date: "Sun, 03 May 2026 14:05:00 +0000",
-        messageId: tmMessageId("unsigned-date"),
-        lines: [
-          "Transfer Accepted",
-          "Good news! f***@e***.com accepted your tickets.",
-          "Event: Zach Bryan: The Quittin Time Tour",
-          "Date: Sat, Jun 20, 2026 at 7:30 PM",
-        ],
-      },
+      message("Transfer Accepted", ["Transfer Accepted"], "unsigned-date"),
       { signedHeaders: ["from", "to", "subject", "message-id", "mime-version", "content-type"] },
     );
-    const result = await verifySellerClaim(eml, context(), {
-      eventKey: fixtures.scenario.ticketmasterEventKey,
-      lockedAtIso: fixtures.scenario.lockedAtIso,
+    expect(await verifyEmail(eml, { ...context(), allowDemo: false })).toMatchObject({
+      ok: false,
+      stage: "parse",
+      reason: "unsigned-required-header",
     });
-    expect(result).toMatchObject({ ok: false, stage: "parse", reason: "unsigned-required-header" });
   });
 
   it("accepts LF-only line endings by normalizing before verification", async () => {
@@ -249,9 +240,7 @@ describe("key resolvers", () => {
   });
 
   it("returns null for NXDOMAIN and HTTP failures", async () => {
-    const nx = createDohKeyResolver({
-      fetcher: async () => Response.json({ Status: 3 }),
-    });
+    const nx = createDohKeyResolver({ fetcher: async () => Response.json({ Status: 3 }) });
     const down = createDohKeyResolver({
       fetcher: async () => new Response("no", { status: 503 }),
     });
@@ -270,22 +259,10 @@ describe("key resolvers", () => {
   });
 });
 
-describe("normalizers", () => {
+describe("header dates", () => {
   it("parses RFC 5322 dates across offsets without the Date API", () => {
     expect(parseHeaderDate("Sun, 03 May 2026 10:01:12 -0400")).toBe("2026-05-03T14:01:12Z");
     expect(parseHeaderDate("3 May 2026 14:05 GMT")).toBe("2026-05-03T14:05:00Z");
     expect(parseHeaderDate("garbage")).toBeNull();
-  });
-
-  it("compares seats after normalization", () => {
-    expect(
-      compareSeats(
-        { section: "112", row: "14", seat: "7 - 8" },
-        { section: " 112 ", row: "14", seat: "7-8" },
-      ),
-    ).toEqual({
-      sellerFraud: false,
-      differences: [],
-    });
   });
 });

@@ -1,4 +1,5 @@
 import { Temporal } from "temporal-polyfill";
+import { keccak256 } from "viem";
 
 import {
   canonicalizeBody,
@@ -33,6 +34,8 @@ function fail(reason: DkimFailureReason, detail?: string): DkimResult {
 
 export interface VerifyDkimOptions {
   resolver: DkimKeyResolver;
+  /** When set, only signatures whose `d=` is in this lowercase list are considered. */
+  allowedDomains?: readonly string[];
   /** Epoch milliseconds treated as now when checking `x=`. */
   nowMs?: number;
 }
@@ -49,7 +52,15 @@ export async function verifyDkim(raw: string, options: VerifyDkimOptions): Promi
   const results = await Promise.all(
     signatures.map((signature) => verifySignature(message, signature, options)),
   );
-  return results.find((result) => result.ok) ?? results.at(-1) ?? fail("no-signature");
+  const meaningful = results.filter(
+    (result) => result.ok || result.reason !== "domain-not-allowed",
+  );
+  return (
+    results.find((result) => result.ok) ??
+    meaningful.at(-1) ??
+    results.at(-1) ??
+    fail("no-signature")
+  );
 }
 
 async function verifySignature(
@@ -68,6 +79,8 @@ async function verifySignature(
     .map((name) => name.trim().toLowerCase());
   if (!domain || !selector || !bodyHash || !signatureValue || !signedNames || tags.get("v") !== "1")
     return fail("malformed-signature");
+  if (options.allowedDomains && !options.allowedDomains.includes(domain))
+    return fail("domain-not-allowed", domain);
   if (tags.get("a")?.toLowerCase() !== "rsa-sha256")
     return fail("unsupported-algorithm", tags.get("a"));
   if (tags.has("l")) return fail("unsupported-body-length-tag");
@@ -102,14 +115,15 @@ async function verifySignature(
   const key = await options.resolver(domain, selector).catch(() => "lookup-failed" as const);
   if (key === "lookup-failed") return fail("key-lookup-failed", lookupName);
   if (!key) return fail("key-not-found", lookupName);
-  const cryptoKey = await importRsaKey(key);
-  if (cryptoKey === "weak") return fail("key-too-weak");
-  if (cryptoKey === null) return fail("key-not-found", "unparseable key");
+  const imported = await importRsaKey(key);
+  if (imported === "weak") return fail("key-too-weak");
+  if (imported === null) return fail("key-not-found", "unparseable key");
 
+  const signatureBytes = base64Decode(signatureValue);
   const valid = await crypto.subtle.verify(
     "RSASSA-PKCS1-v1_5",
-    cryptoKey,
-    base64Decode(signatureValue),
+    imported.key,
+    signatureBytes,
     utf8Encode(signingInput),
   );
   if (!valid) return fail("signature-mismatch");
@@ -119,6 +133,8 @@ async function verifySignature(
     domain,
     selector,
     bodyHash,
+    signature: signatureBytes,
+    publicKeyHash: keccak256(imported.modulus),
     signedAt: timestamp
       ? Temporal.Instant.fromEpochMilliseconds(Number(timestamp) * 1000).toString()
       : null,
@@ -162,11 +178,17 @@ export function extractAddress(headerValue: string): string | null {
   return bare?.[1]?.toLowerCase() ?? null;
 }
 
-async function importRsaKey(key: DkimPublicKey): Promise<CryptoKey | "weak" | null> {
+interface ImportedKey {
+  key: CryptoKey;
+  /** Big-endian RSA modulus; its keccak256 is the registry key hash. */
+  modulus: Uint8Array;
+}
+
+async function importRsaKey(key: DkimPublicKey): Promise<ImportedKey | "weak" | null> {
   return (await tryImportSpki(key.spki)) ?? tryImportSpki(wrapPkcs1InSpki(key.spki));
 }
 
-async function tryImportSpki(der: Uint8Array): Promise<CryptoKey | "weak" | null> {
+async function tryImportSpki(der: Uint8Array): Promise<ImportedKey | "weak" | null> {
   try {
     const imported = await crypto.subtle.importKey(
       "spki",
@@ -176,8 +198,8 @@ async function tryImportSpki(der: Uint8Array): Promise<CryptoKey | "weak" | null
       ["verify"],
     );
     const jwk = await crypto.subtle.exportKey("jwk", imported);
-    const bits = (jwk.n ? base64Decode(toStandardBase64(jwk.n)).length : 0) * 8;
-    return bits < MIN_RSA_BITS ? "weak" : imported;
+    const modulus = jwk.n ? base64Decode(toStandardBase64(jwk.n)) : new Uint8Array();
+    return modulus.length * 8 < MIN_RSA_BITS ? "weak" : { key: imported, modulus };
   } catch {
     return null;
   }

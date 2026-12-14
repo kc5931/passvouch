@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "passvouch",
-  "main": "@tanstack/react-start/server-entry",
+  "main": "src/server/entry.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
@@ -13,5 +13,10 @@
       "migrations_dir": "drizzle",
     },
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "DEAL_HUB", "class_name": "DealHub" }],
+  },
   "kv_namespaces": [{ "binding": "CACHE", "id": "00000000000000000000000000000000" }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DealHub"] }],
+  "triggers": { "crons": ["*/5 * * * *", "* * * * *"] },
 }

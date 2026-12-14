@@ -1,126 +1,42 @@
-import { Temporal } from "temporal-polyfill";
+import { sha256, verifyDkim } from "./dkim";
+import { toHex, utf8Encode } from "./encoding";
+import { allowedDkimDomains, parseVerifiedEmail } from "./parsers";
+import type { DkimKeyResolver, EmailKindName, VerifiedEmail, VerifyFailure } from "./types";
 
-import { verifyDkim } from "./dkim";
-import {
-  computeClaimHashes,
-  computeDisputeHashes,
-  computeReceiptHashes,
-  eventKey,
-  normalizeEmail,
-  parseBuyerDispute,
-  parseListingReceipt,
-  parseSellerClaim,
-} from "./parsers";
-import type {
-  BuyerDisputeEmail,
-  ClaimExpectations,
-  ClaimHashes,
-  DisputeExpectations,
-  DisputeHashes,
-  DkimKeyResolver,
-  DkimResult,
-  ListingExpectations,
-  ListingReceipt,
-  ParseResult,
-  PolicyFailureReason,
-  ReceiptHashes,
-  SellerClaimEmail,
-  Verification,
-} from "./types";
-
-type VerifiedDkim = Extract<DkimResult, { ok: true }>;
+export const MAX_EML_BYTES = 2_000_000;
 
 export interface VerifierContext {
   resolver: DkimKeyResolver;
+  /** `demo-mail.passvouch.app` is accepted only on testnet and the simulator. */
+  allowDemo: boolean;
   nowMs?: number;
 }
 
-async function verifyAndParse<T>(
+export type EmailVerification = { ok: true; email: VerifiedEmail } | VerifyFailure;
+
+/**
+ * Spec §5.1: DKIM-verify (RSA-SHA256, allowlisted `d=`, no `l=`, signed
+ * `From`/`To`/`Subject`/`Date`), classify, extract, canonicalize, and hash. `expectedKind` makes a
+ * mismatch a typed failure.
+ */
+export async function verifyEmail(
   raw: string,
   context: VerifierContext,
-  parse: (dkim: VerifiedDkim) => ParseResult<T>,
-): Promise<
-  { ok: true; dkim: VerifiedDkim; email: T } | Extract<Verification<T, never>, { ok: false }>
-> {
-  const dkim = await verifyDkim(raw, context);
+  expectedKind?: EmailKindName,
+): Promise<EmailVerification> {
+  const bytes = utf8Encode(raw);
+  if (bytes.length > MAX_EML_BYTES || bytes.length === 0)
+    return { ok: false, stage: "parse", reason: "unsigned-required-header" };
+  const dkim = await verifyDkim(raw, {
+    resolver: context.resolver,
+    nowMs: context.nowMs,
+    allowedDomains: allowedDkimDomains(context.allowDemo),
+  });
   if (!dkim.ok) return { ok: false, stage: "dkim", reason: dkim.reason, detail: dkim.detail };
-  const parsed = parse(dkim);
-  if (!parsed.ok) return { ok: false, stage: "parse", reason: parsed.reason };
-  return { ok: true, dkim, email: parsed.value };
-}
-
-function policyFailure(reason: PolicyFailureReason) {
-  return { ok: false, stage: "policy", reason } as const;
-}
-
-function acceptedBeforeLock(acceptedAtIso: string, lockedAtIso: string): boolean {
-  return (
-    Temporal.Instant.compare(
-      Temporal.Instant.from(acceptedAtIso),
-      Temporal.Instant.from(lockedAtIso),
-    ) < 0
-  );
-}
-
-/** Seller pre-listing proof: a DKIM-signed order receipt naming the seat being sold. */
-export async function verifyListingReceipt(
-  raw: string,
-  context: VerifierContext,
-  expectations: ListingExpectations = {},
-): Promise<Verification<ListingReceipt, ReceiptHashes>> {
-  const result = await verifyAndParse(raw, context, parseListingReceipt);
-  if (!result.ok) return result;
-  if (expectations.eventKey && expectations.eventKey !== eventKey(result.email.event))
-    return policyFailure("event-mismatch");
-  return {
-    ok: true,
-    dkimDomain: result.dkim.domain,
-    dkimSelector: result.dkim.selector,
-    email: result.email,
-    hashes: computeReceiptHashes(result.email),
-  };
-}
-
-/** Seller anti-ghosting claim: provider's signed "Transfer Accepted" email after the escrow lock. */
-export async function verifySellerClaim(
-  raw: string,
-  context: VerifierContext,
-  expectations: ClaimExpectations,
-): Promise<Verification<SellerClaimEmail, ClaimHashes>> {
-  const result = await verifyAndParse(raw, context, parseSellerClaim);
-  if (!result.ok) return result;
-  if (eventKey(result.email.event) !== expectations.eventKey)
-    return policyFailure("event-mismatch");
-  if (acceptedBeforeLock(result.email.acceptedAtIso, expectations.lockedAtIso))
-    return policyFailure("accepted-before-lock");
-  return {
-    ok: true,
-    dkimDomain: result.dkim.domain,
-    dkimSelector: result.dkim.selector,
-    email: result.email,
-    hashes: computeClaimHashes(result.email, result.dkim),
-  };
-}
-
-/** Buyer dispute proof: the buyer's own signed acceptance email carrying the delivered seat. */
-export async function verifyBuyerDispute(
-  raw: string,
-  context: VerifierContext,
-  expectations: DisputeExpectations,
-): Promise<Verification<BuyerDisputeEmail, DisputeHashes>> {
-  const result = await verifyAndParse(raw, context, parseBuyerDispute);
-  if (!result.ok) return result;
-  if (eventKey(result.email.event) !== expectations.eventKey)
-    return policyFailure("event-mismatch");
-  if (normalizeEmail(result.email.buyerEmail) !== normalizeEmail(expectations.buyerEmail))
-    return policyFailure("buyer-email-mismatch");
-  if (acceptedBeforeLock(result.email.acceptedAtIso, expectations.lockedAtIso))
-    return policyFailure("accepted-before-lock");
-  return {
-    ok: true,
-    dkimDomain: result.dkim.domain,
-    dkimSelector: result.dkim.selector,
-    email: result.email,
-    hashes: computeDisputeHashes(result.email, result.dkim),
-  };
+  const parsed = parseVerifiedEmail(dkim, {
+    allowDemo: context.allowDemo,
+    expectedKind,
+    rawSha256: toHex(await sha256(bytes)),
+  });
+  return parsed.ok ? { ok: true, email: parsed.value } : parsed;
 }

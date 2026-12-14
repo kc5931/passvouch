@@ -1,17 +1,14 @@
+import type { Hex32, ProviderName } from "../../shared/canonical";
+
+/** Providers with real-mail blueprints (`@zk-email/sdk`). */
 export type TicketProvider = "ticketmaster" | "axs";
+/** Every provider the harness recognizes, including the testnet-only demo sender. */
+export type ProviderKey = TicketProvider | "demo";
 
-export interface SeatLocation {
-  section: string;
-  row: string;
-  seat: string;
-}
-
-export interface EventIdentity {
-  name: string;
-  /** Local wall-clock start in `YYYY-MM-DDTHH:mm`, no zone (receipts carry none). */
-  startsAtLocal: string;
-  venue: string | null;
-}
+export type EmailKindName =
+  | "listing_receipt"
+  | "seller_transfer_accepted"
+  | "buyer_transfer_accepted";
 
 export interface DkimPublicKey {
   /** DER `SubjectPublicKeyInfo` of an RSA key. */
@@ -31,6 +28,7 @@ export type DkimFailureReason =
   | "from-domain-misaligned"
   | "key-not-found"
   | "key-lookup-failed"
+  | "domain-not-allowed"
   | "key-too-weak"
   | "body-hash-mismatch"
   | "signature-mismatch";
@@ -41,6 +39,10 @@ export type DkimResult =
       domain: string;
       selector: string;
       bodyHash: string;
+      /** Raw RSA signature bytes of the verified `DKIM-Signature`. */
+      signature: Uint8Array;
+      /** `keccak256(RSA modulus, big-endian)`, the registry key hash. */
+      publicKeyHash: `0x${string}`;
       signedAt: string | null;
       /** Only the header instances covered by the verified signature (bottom-most per name). */
       signed: ParsedHeaders;
@@ -56,92 +58,60 @@ export interface ParsedHeaders {
   first(name: string): string | undefined;
 }
 
-export interface ListingReceipt {
-  kind: "listing-receipt";
-  provider: TicketProvider;
-  orderId: string;
-  event: EventIdentity;
-  seat: SeatLocation;
+export interface VerifiedTicket {
+  index: number;
+  sectionDisplay: string;
+  rowDisplay: string;
+  seatDisplay: string;
+  section: string;
+  row: string;
+  seat: string;
+  seatHash: Hex32;
 }
 
-export interface SellerClaimEmail {
-  kind: "seller-transfer-accepted";
-  provider: TicketProvider;
-  event: EventIdentity;
-  /** Provider-masked recipient such as `j***@g***.com`; never the full address. */
-  maskedRecipient: string | null;
-  acceptedAtIso: string;
-}
-
-export interface BuyerDisputeEmail {
-  kind: "buyer-transfer-accepted";
-  provider: TicketProvider;
-  event: EventIdentity;
-  seat: SeatLocation;
-  buyerEmail: string;
-  acceptedAtIso: string;
+/** Normalized facts proven from one DKIM-verified email. */
+export interface VerifiedEmail {
+  kind: EmailKindName;
+  provider: ProviderKey;
+  providerName: ProviderName;
+  dkimDomain: string;
+  dkimSelector: string;
+  dkimPublicKeyHash: Hex32;
+  rawSha256: string;
+  emailNullifier: Hex32;
+  /** Epoch seconds: DKIM `t=` else the signed `Date:`. */
+  emailTimestamp: number;
+  toEmailHash: Hex32;
+  eventNameDisplay: string;
+  eventNameCanonical: string;
+  /** `YYYY-MM-DD`. */
+  eventDate: string;
+  eventDay: number;
+  venueDisplay: string | null;
+  eventKeyHash: Hex32;
+  tickets: VerifiedTicket[];
+  recipientHintHash: Hex32 | null;
+  nameHintHash: Hex32 | null;
 }
 
 export type ParseFailureReason =
   | "unknown-provider"
   | "wrong-email-kind"
-  | "missing-order-id"
   | "missing-event"
   | "missing-date"
   | "missing-seat"
+  | "ticket-unsupported"
   | "missing-recipient"
   | "unsigned-required-header";
 
-export type ParseResult<T> = { ok: true; value: T } | { ok: false; reason: ParseFailureReason };
-
-export interface ReceiptHashes {
-  seatHash: `0x${string}`;
-  listingNullifier: `0x${string}`;
-}
-
-export interface ClaimHashes {
-  acceptNullifier: `0x${string}`;
-}
-
-export interface DisputeHashes {
-  seatHash: `0x${string}`;
-  acceptNullifier: `0x${string}`;
-  buyerEmailHash: `0x${string}`;
-}
-
-export type VerificationFailure =
+export type VerifyFailure =
   | { ok: false; stage: "dkim"; reason: DkimFailureReason; detail?: string }
-  | { ok: false; stage: "parse"; reason: ParseFailureReason }
-  | { ok: false; stage: "policy"; reason: PolicyFailureReason };
+  | {
+      ok: false;
+      stage: "parse";
+      reason: ParseFailureReason;
+      expected?: EmailKindName;
+      detected?: EmailKindName | null;
+    };
 
-export type PolicyFailureReason =
-  | "event-mismatch"
-  | "accepted-before-lock"
-  | "buyer-email-mismatch";
-
-export type Verification<T, H> =
-  | { ok: true; dkimDomain: string; dkimSelector: string; email: T; hashes: H }
-  | VerificationFailure;
-
-export interface ListingExpectations {
-  eventKey?: string;
-}
-
-export interface ClaimExpectations {
-  eventKey: string;
-  /** ISO instant the escrow was locked; acceptance must be at or after it. */
-  lockedAtIso: string;
-}
-
-export interface DisputeExpectations {
-  eventKey: string;
-  lockedAtIso: string;
-  /** Exact Ticketmaster/AXS email the buyer entered at checkout. */
-  buyerEmail: string;
-}
-
-export interface DisputeVerdict {
-  sellerFraud: boolean;
-  /** Fields that differ between the agreed and the proved seat. */
-  differences: readonly (keyof SeatLocation)[];
-}
+export type ParseResult<T> = { ok: true; value: T } | Extract<VerifyFailure, { stage: "parse" }>;
