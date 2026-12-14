@@ -570,3 +570,53 @@ describe("demo mode", () => {
     expect(s.backend.publisher.published.length).toBeGreaterThan(0);
   });
 });
+
+describe("public listings & seller swap count", () => {
+  it("lists only opt-in open public deals, filters cleanly, and counts completed swaps", async () => {
+    const s = await scene();
+    const priv = await listDeal(s.sellerApi, fixtures.emls.ticketmasterReceipt, 25_000);
+    expect(priv.deal.isPublic).toBe(false);
+    expect(priv.deal.sellerCompletedSwaps).toBe(0);
+    expect((await s.visitorApi.deals.listPublic({})).items).toHaveLength(0);
+
+    const verifiedAxs = await s.sellerApi.deals.verifyListingEmail({
+      email: emlInput(fixtures.emls.axsReceipt),
+      priceCents: 18_000,
+    });
+    const pub = await s.sellerApi.deals.create({
+      verificationId: verifiedAxs.verificationId,
+      seatIndex: 0,
+      priceCents: 18_000,
+      isPublic: true,
+    });
+    expect(pub.deal.isPublic).toBe(true);
+
+    const allPublic = await s.visitorApi.deals.listPublic({});
+    expect(allPublic.items.map((d) => d.id)).toEqual([pub.deal.id]);
+    expect((await s.visitorApi.deals.listPublic({ provider: "ticketmaster" })).items).toHaveLength(
+      0,
+    );
+    expect((await s.visitorApi.deals.listPublic({ query: "phoebe" })).items).toHaveLength(1);
+    expect((await s.visitorApi.deals.listPublic({ query: "nonexistent" })).items).toHaveLength(0);
+
+    // Complete the private deal and verify sellerCompletedSwaps increments on the open public deal
+    await s.buyerApi.wallet.claimTestnetFunds({});
+    await s.buyerApi.deals.fund({
+      dealId: priv.deal.id,
+      ticketEmail: BUYER_TRANSFER_EMAIL,
+      ticketEmailConfirm: BUYER_TRANSFER_EMAIL,
+    });
+    await s.buyerApi.deals.confirmReceived({ dealId: priv.deal.id });
+
+    const refreshed = await s.visitorApi.deals.getById({ dealId: pub.deal.id });
+    expect(refreshed.sellerCompletedSwaps).toBe(1);
+
+    // Once funded, the public listing disappears from Open Swaps
+    await s.buyerApi.deals.fund({
+      dealId: pub.deal.id,
+      ticketEmail: BUYER_TRANSFER_EMAIL,
+      ticketEmailConfirm: BUYER_TRANSFER_EMAIL,
+    });
+    expect((await s.visitorApi.deals.listPublic({})).items).toHaveLength(0);
+  });
+});

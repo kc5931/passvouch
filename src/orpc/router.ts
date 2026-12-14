@@ -10,7 +10,13 @@ import {
   markTransferred,
   refundExpired,
 } from "../server/deals/lifecycle";
-import { createDeal, getDeal, listMine, verifyListingEmail } from "../server/deals/listing";
+import {
+  createDeal,
+  getDeal,
+  listMine,
+  listPublic,
+  verifyListingEmail,
+} from "../server/deals/listing";
 import { submitProof } from "../server/deals/proofs";
 import { createSampleEmail } from "../server/email/demo-generator";
 import { getGmailAccessToken, isGmailConnected } from "../server/email/gmail";
@@ -94,6 +100,11 @@ const listMineProcedure = authed
   .output(schemas.dealsListMine.output)
   .handler(({ context, input }) => listMine(context.services, context.user.id, input));
 
+const listPublicProcedure = base
+  .input(schemas.dealsListPublic.input)
+  .output(schemas.dealsListPublic.output)
+  .handler(({ context, input }) => listPublic(context.services, input));
+
 const cancel = authed
   .input(schemas.dealsCancel.input)
   .output(schemas.dealsCancel.output)
@@ -154,6 +165,7 @@ export const router = {
     create,
     getById,
     listMine: listMineProcedure,
+    listPublic: listPublicProcedure,
     cancel,
     fund,
     markTransferred: markTransferredProcedure,

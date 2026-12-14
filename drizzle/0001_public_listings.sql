@@ -1,0 +1,2 @@
+ALTER TABLE `deals` ADD `is_public` integer DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX `deals_public_open_idx` ON `deals` ("created_at" DESC,"id" DESC) WHERE "deals"."is_public" = 1 AND "deals"."opened_at" IS NOT NULL AND "deals"."funded_at" IS NULL AND "deals"."resolved_at" IS NULL AND "deals"."deleted_at" IS NULL;

@@ -202,9 +202,9 @@ describe("config", () => {
 const OpenApiPaths = z.object({ paths: z.record(z.string(), z.unknown()) });
 
 describe("OpenAPI document", () => {
-  it("describes all 17 procedures as OpenAPI 3.1", () => {
+  it("describes all 18 procedures as OpenAPI 3.1", () => {
     const document = buildOpenApiDocument("https://example.test");
     expect(document.openapi).toBe("3.1.0");
-    expect(Object.keys(OpenApiPaths.parse(document).paths)).toHaveLength(17);
+    expect(Object.keys(OpenApiPaths.parse(document).paths)).toHaveLength(18);
   });
 });

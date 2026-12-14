@@ -1,4 +1,4 @@
-import { eq, max } from "drizzle-orm";
+import { and, count, eq, isNull, max } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 
 import type { Db } from "../../db";
@@ -100,6 +100,20 @@ async function sellerFirstName(db: Db, userId: string): Promise<string> {
   return (row?.name.trim().split(/\s+/)[0] ?? "").slice(0, 64);
 }
 
+async function sellerCompletedSwaps(db: Db, userId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(schema.deals)
+    .where(
+      and(
+        eq(schema.deals.sellerUserId, userId),
+        eq(schema.deals.resolvedType, "released"),
+        isNull(schema.deals.deletedAt),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
 function transferToFor(deal: DealRow, role: Role): string | null {
   if (role === "buyer") return deal.buyerTransferEmail;
   if (role === "seller" && deal.buyerVerifiedAt !== null) return deal.buyerTransferEmail;
@@ -131,6 +145,8 @@ export async function buildDealView(
       seat: deal.seatDisplay,
     },
     sellerFirstName: await sellerFirstName(db, deal.sellerUserId),
+    sellerCompletedSwaps: await sellerCompletedSwaps(db, deal.sellerUserId),
+    isPublic: deal.isPublic,
     money: {
       priceCents: deal.priceCents,
       feeCents: deal.feeCents,

@@ -76,6 +76,8 @@ export const DealView = z.strictObject({
   viewerRole: z.enum(["seller", "buyer", "visitor"]),
   ticket: TicketView,
   sellerFirstName: z.string().max(64),
+  sellerCompletedSwaps: z.number().int().min(0),
+  isPublic: z.boolean(),
   money: Money,
   deadlines: z.strictObject({
     transferBy: IsoDate.nullable(),
@@ -457,6 +459,7 @@ export const procedureSchemas = {
       verificationId: VerificationId,
       seatIndex: z.number().int().min(0).max(7),
       priceCents: PriceCents,
+      isPublic: z.boolean().default(false),
     }),
     output: z.strictObject({ deal: DealView, shareUrl: z.string().url() }),
   },
@@ -471,6 +474,17 @@ export const procedureSchemas = {
     output: z.strictObject({
       items: z.array(DealSummary),
       nextCursor: z.string().max(64).nullable(),
+    }),
+  },
+  dealsListPublic: {
+    input: z.strictObject({
+      query: z.string().trim().max(120).optional(),
+      provider: z.enum(["all", "ticketmaster", "axs", "demo"]).default("all"),
+      sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
+      limit: z.number().int().min(1).max(50).default(24),
+    }),
+    output: z.strictObject({
+      items: z.array(DealSummary),
     }),
   },
   dealsCancel: { input: DealIdInput, output: DealView },

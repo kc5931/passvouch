@@ -233,6 +233,7 @@ export const deals = sqliteTable(
     resolvedAt: ts("resolved_at"),
     resolvedType: text("resolved_type", { enum: RESOLVED_TYPES }),
     resolvedReason: text("resolved_reason", { enum: RESOLVED_REASONS }),
+    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
     ...lifecycle(),
   },
   (t) => [
@@ -250,6 +251,11 @@ export const deals = sqliteTable(
     index("deals_keeper_claim_idx")
       .on(t.claimWindowEndsAt)
       .where(sql`${t.resolvedAt} IS NULL AND ${t.claimInitiatedAt} IS NOT NULL`),
+    index("deals_public_open_idx")
+      .on(sql`${t.createdAt} DESC`, sql`${t.id} DESC`)
+      .where(
+        sql`${t.isPublic} = 1 AND ${t.openedAt} IS NOT NULL AND ${t.fundedAt} IS NULL AND ${t.resolvedAt} IS NULL AND ${t.deletedAt} IS NULL`,
+      ),
     check("deals_price_range", sql`${t.priceCents} BETWEEN 100 AND 1000000`),
     check("deals_fee_split", sql`${t.feeCents} + ${t.sellerPayoutCents} = ${t.priceCents}`),
     check("deals_resolved_type", sql`(${t.resolvedAt} IS NULL) = (${t.resolvedType} IS NULL)`),

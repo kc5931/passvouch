@@ -1,6 +1,6 @@
 // verify, create, read and list share one set of seat-standing helpers
 /* oxlint-disable max-lines */
-import { and, desc, eq, gt, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { Temporal } from "temporal-polyfill";
@@ -39,6 +39,7 @@ const HOUR_MS = 3_600_000;
 
 type VerifyOutput = z.infer<typeof procedureSchemas.dealsVerifyListingEmail.output>;
 type ListInput = z.infer<typeof procedureSchemas.dealsListMine.input>;
+type ListPublicInput = z.infer<typeof procedureSchemas.dealsListPublic.input>;
 
 async function enforceListingRateLimit(services: Services, userId: string): Promise<void> {
   const since = new Date(Temporal.Now.instant().epochMilliseconds - HOUR_MS);
@@ -170,7 +171,7 @@ async function discardPendingDeal(
 export async function createDeal(
   services: Services,
   user: SessionUser,
-  input: { verificationId: string; seatIndex: number; priceCents: number },
+  input: { verificationId: string; seatIndex: number; priceCents: number; isPublic?: boolean },
 ): Promise<{ deal: DealViewT; shareUrl: string }> {
   const nowMs = await chainNowMs(services);
   const verification = await loadVerification(services, user, input.verificationId, nowMs);
@@ -221,6 +222,7 @@ export async function createDeal(
     chainId: services.config.chainId,
     escrowAddress: adapter.escrowAddress,
     onchainDealId: adapter.computeDealId(sellerAddress, ref),
+    isPublic: input.isPublic ?? false,
   });
   const listedSeq = await appendDealEvent(services.db, id, {
     type: "listed",
@@ -317,5 +319,51 @@ export async function listMine(
       page.map((row) => buildDealSummary(services.db, row, { userId }, nowMs)),
     ),
     nextCursor: rows.length > input.limit && last ? `${last.createdAt.getTime()}:${last.id}` : null,
+  };
+}
+
+export async function listPublic(
+  services: Services,
+  input: ListPublicInput,
+): Promise<{ items: DealSummaryT[] }> {
+  const providerFilter =
+    input.provider === "all" ? undefined : eq(schema.deals.provider, input.provider);
+  const order =
+    input.sort === "price_asc"
+      ? [asc(schema.deals.priceCents), desc(schema.deals.createdAt), desc(schema.deals.id)]
+      : input.sort === "price_desc"
+        ? [desc(schema.deals.priceCents), desc(schema.deals.createdAt), desc(schema.deals.id)]
+        : [desc(schema.deals.createdAt), desc(schema.deals.id)];
+  const rows = await services.db
+    .select()
+    .from(schema.deals)
+    .where(
+      and(
+        eq(schema.deals.isPublic, true),
+        isNotNull(schema.deals.openedAt),
+        isNull(schema.deals.fundedAt),
+        isNull(schema.deals.resolvedAt),
+        isNull(schema.deals.deletedAt),
+        providerFilter,
+      ),
+    )
+    .orderBy(...order)
+    .limit(input.query ? 200 : input.limit);
+  const needle = input.query?.toLowerCase() ?? "";
+  const matched = needle
+    ? rows.filter(
+        (row) =>
+          row.eventNameDisplay.toLowerCase().includes(needle) ||
+          (row.venueDisplay?.toLowerCase().includes(needle) ?? false) ||
+          row.sectionDisplay.toLowerCase().includes(needle),
+      )
+    : rows;
+  const nowMs = await chainNowMs(services);
+  return {
+    items: await Promise.all(
+      matched
+        .slice(0, input.limit)
+        .map((row) => buildDealSummary(services.db, row, { userId: null }, nowMs)),
+    ),
   };
 }

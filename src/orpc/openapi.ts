@@ -93,6 +93,13 @@ const OPERATIONS: readonly Operation[] = [
     errors: [],
   },
   {
+    path: "deals/listPublic",
+    schema: "dealsListPublic",
+    summary: "Browse open public deals",
+    auth: "optional",
+    errors: [],
+  },
+  {
     path: "deals/cancel",
     schema: "dealsCancel",
     summary: "Cancel a listing or refund the buyer",
