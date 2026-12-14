@@ -247,7 +247,7 @@ function buildEmail(
   emailTimestamp: number,
   options: ParseOptions,
 ): ParseResult<VerifiedEmail> {
-  const { text, heading } = extractReadableBody(dkim.headers, dkim.body);
+  const { text, heading } = extractReadableBody(dkim.signed, dkim.body);
   const providerName = PROVIDER_NAME[provider];
   const eventName = extractEventName(text, heading);
   if (!eventName) return failure("missing-event");

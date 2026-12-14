@@ -259,7 +259,7 @@ export async function createDeal(
   await publishApplied(services.publisher, [{ dealId: id, seq: listedSeq }]);
   return {
     deal: await viewOf(services, id, user.id),
-    shareUrl: new URL(`/deals/${id}`, services.config.publicAppUrl).toString(),
+    shareUrl: new URL(`/t/${id}`, services.config.publicAppUrl).toString(),
   };
 }
 

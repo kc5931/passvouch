@@ -222,8 +222,9 @@ const SEAT_RANGE = /^\s*(\d{1,4})\s*(?:-|–)\s*(\d{1,4})\s*$/;
 const SEAT_SPLIT = /\s*(?:,|&|\band\b)\s*/i;
 
 /**
- * Expands a raw seat list ("Seats 5-7", "5, 6 & 7") into canonical seat strings, at most 8. A range
- * whose end is not 1..7 above its start is rejected rather than read as a single seat.
+ * Expands a raw seat list ("Seats 5-7", "5, 6 & 7") into canonical seat strings, at most 8. Only
+ * ranges with `end - start` in `1..7` expand; otherwise falls through to list/single-seat parsing
+ * (§5.2, matching `CanonicalTicket.sol`).
  */
 export function expandSeats(input: ByteInput): string[] {
   const raw = bytesToText(toBytes(input)).replace(SEATS_LABEL, "");
@@ -231,11 +232,10 @@ export function expandSeats(input: ByteInput): string[] {
   if (range) {
     const start = Number(range[1]);
     const end = Number(range[2]);
-    if (end - start < 1 || end - start > MAX_SEATS_PER_EMAIL - 1)
-      throw new CanonError("EMAIL_TICKET_UNSUPPORTED", "seat range");
-    return Array.from({ length: end - start + 1 }, (_, offset) => String(start + offset));
+    if (end - start >= 1 && end - start <= MAX_SEATS_PER_EMAIL - 1)
+      return Array.from({ length: end - start + 1 }, (_, offset) => String(start + offset));
   }
-  const parts = raw.split(SEAT_SPLIT).filter((part) => part.trim() !== "");
+  const parts = raw.split(SEAT_SPLIT);
   if (parts.length === 0 || parts.length > MAX_SEATS_PER_EMAIL)
     throw new CanonError("EMAIL_TICKET_UNSUPPORTED", "seat list");
   return parts.map((part) => bytesToText(canonSeatField(part, "seat")));
