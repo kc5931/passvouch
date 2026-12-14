@@ -1,11 +1,264 @@
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
+@import "sileo/styles.css";
 
-:root {
-  color-scheme: light dark;
+:root,
+[data-doop-theme="light"] {
+  color-scheme: light;
+  --paper: #faf8f2;
+  --ink: #211f1c;
+  --muted: #655f58;
+  --action: #c43018;
+  --poppy: #f1492a;
+  --white: #ffffff;
+  --fern: #116247;
+  --mint: #e4f4e9;
+  --line: #dfdcd3;
+  --cream: #fff2ce;
+  --peach: #ffe3d5;
+  --gold: #ffca43;
+  --on-action: #ffffff;
+  --edge: #857d71;
+  --print-red: #82261d;
+  --print-green: #11483d;
+  --print-blue: #273c62;
+  --print-plum: #572844;
+  --print-ink: #211f1c;
+  --photo-shade: #3b0d08;
+  --on-fern: #ffffff;
+  --control: 14px;
+  --pass: 22px;
+  --round: 999px;
+  --xs: 4px;
+  --sm: 8px;
+  --md: 12px;
+  --base: 16px;
+  --gutter: 20px;
+  --lg: 24px;
+  --xl: 32px;
+  --xxl: 48px;
+  --sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Fraunces", Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --micro: 11px;
+  --small: 13px;
+  --note: 14px;
+  --body: 16px;
+  --lead: 18px;
+  --subtitle: 22px;
+  --title: 32px;
+  --headline: 48px;
+  --hero: 86px;
+}
+
+[data-doop-theme="dark"] {
+  color-scheme: dark;
+  --paper: #191816;
+  --ink: #faf6ed;
+  --muted: #c4bfb5;
+  --action: #ff8065;
+  --poppy: #ff7657;
+  --white: #272521;
+  --fern: #82dfb3;
+  --mint: #193e31;
+  --line: #4e4a43;
+  --cream: #fff2ce;
+  --peach: #512921;
+  --gold: #ffd060;
+  --on-action: #28120c;
+  --edge: #a79e90;
+  --print-red: #82261d;
+  --print-green: #11483d;
+  --print-blue: #273c62;
+  --print-plum: #572844;
+  --print-ink: #211f1c;
+  --photo-shade: #3b0d08;
+  --on-fern: #102a20;
+}
+
+@theme inline {
+  --color-pv-paper: var(--paper);
+  --color-pv-ink: var(--ink);
+  --color-pv-muted: var(--muted);
+  --color-pv-action: var(--action);
+  --color-pv-poppy: var(--poppy);
+  --color-pv-white: var(--white);
+  --color-pv-fern: var(--fern);
+  --color-pv-mint: var(--mint);
+  --color-pv-line: var(--line);
+  --color-pv-cream: var(--cream);
+  --color-pv-peach: var(--peach);
+  --color-pv-gold: var(--gold);
+  --color-pv-on-action: var(--on-action);
+  --color-pv-edge: var(--edge);
+  --color-pv-print-red: var(--print-red);
+  --color-pv-print-green: var(--print-green);
+  --color-pv-print-blue: var(--print-blue);
+  --color-pv-print-plum: var(--print-plum);
+  --color-pv-print-ink: var(--print-ink);
+  --color-pv-photo-shade: var(--photo-shade);
+  --color-pv-on-fern: var(--on-fern);
+  --radius-pv-control: var(--control);
+  --radius-pv-pass: var(--pass);
+  --radius-pv-round: var(--round);
+  --font-pv-sans: var(--sans);
+  --font-pv-serif: var(--serif);
+  --font-pv-mono: var(--mono);
+  --text-pv-micro: var(--micro);
+  --text-pv-small: var(--small);
+  --text-pv-note: var(--note);
+  --text-pv-body: var(--body);
+  --text-pv-lead: var(--lead);
+  --text-pv-subtitle: var(--subtitle);
+  --text-pv-title: var(--title);
+  --text-pv-headline: var(--headline);
+  --text-pv-hero: var(--hero);
+  --ease-pv-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scroll-padding-block-end: var(--dock-height, 0px);
 }
 
 body {
   margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+::selection {
+  background: var(--peach);
+  color: var(--ink);
+}
+
+@utility pv-press {
+  transition:
+    transform 140ms var(--ease-pv-out),
+    background-color 140ms var(--ease-pv-out),
+    border-color 140ms var(--ease-pv-out),
+    opacity 140ms var(--ease-pv-out);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: none;
+    }
+  }
+}
+
+@utility pv-focus {
+  &:focus-visible {
+    outline: 3px solid var(--action);
+    outline-offset: 4px;
+  }
+  @media (forced-colors: active) {
+    &:focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}
+
+@utility pv-hit {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block: 50%;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    inline-size: 100%;
+    transform: translateY(-50%);
+  }
+}
+
+@utility pv-tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility pv-container {
+  container-type: inline-size;
+}
+
+@utility pv-pass-wrap {
+  container-type: inline-size;
+  filter: drop-shadow(0 18px 23px #48280e14) drop-shadow(0 3px 4px #35170312)
+    drop-shadow(0 0 1px #47291130);
+}
+
+@utility pv-pass-paper {
+  --stub: 78px;
+  --inset: 28px;
+  --punch: 10px;
+  background: var(--white);
+  color: var(--ink);
+  border-radius: var(--pass);
+  overflow: hidden;
+  mask:
+    radial-gradient(
+        circle at 0 calc(100% - var(--stub)),
+        transparent var(--punch),
+        black calc(var(--punch) + 1px)
+      )
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle at 100% calc(100% - var(--stub)),
+        transparent var(--punch),
+        black calc(var(--punch) + 1px)
+      )
+      right / 51% 100% no-repeat;
+  @container (max-width: 419px) {
+    --stub: 59px;
+    --inset: 20px;
+  }
+}
+
+@utility pv-pass-compact {
+  --stub: 60px;
+  --inset: 20px;
+  --punch: 8px;
+}
+
+@utility pv-perforation {
+  background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 11px) top left /
+    100% 1.5px no-repeat;
+}
+
+@utility pv-dashed-rule {
+  background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 9px) top left /
+    100% 1.5px no-repeat;
+}
+
+@utility pv-photo-shade {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--photo-shade) 83%, transparent) 0%,
+    color-mix(in srgb, var(--photo-shade) 72%, transparent) 46%,
+    transparent 64%
+  );
+}
+
+@utility pv-skeleton {
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: var(--control);
+}
+
+@utility pv-scroll-gutter {
+  scrollbar-gutter: stable;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

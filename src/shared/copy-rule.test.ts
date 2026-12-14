@@ -7,15 +7,47 @@ import { BANNED_COPY_PATTERN, violatesCopyRule } from "./copy-rule";
 import { API_ERROR_CODES, ERROR_TABLE } from "./schemas";
 
 const SOURCE_ROOTS = ["../server", "../orpc"].map((path) => join(import.meta.dirname, path));
+const SRC = join(import.meta.dirname, "..");
+const UI_ROOTS = [join(SRC, "routes"), join(SRC, "components")];
+const UI_COPY_FILES = ["deal-copy", "errors", "format", "money"].map((name) =>
+  join(SRC, "lib", `${name}.ts`),
+);
+const EXTRA_BANNED = /\b(Base|ETH|Ethereum|USDC|zkEmail|DKIM|escrow|crypto|wallet|gas|token)\b/;
 
-function sourceFiles(directory: string): string[] {
+function sourceFiles(directory: string, extensions = [".ts"]): string[] {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return name.endsWith(".ts") && !name.endsWith(".test.ts") && name !== "test-harness.ts"
+    if (statSync(path).isDirectory()) return name === "api" ? [] : sourceFiles(path, extensions);
+    const matches = extensions.some((extension) => name.endsWith(extension));
+    return matches &&
+      !name.endsWith(".test.ts") &&
+      !name.endsWith(".gen.ts") &&
+      name !== "test-harness.ts"
       ? [path]
       : [];
   });
+}
+
+function uiFiles(): string[] {
+  return [...UI_ROOTS.flatMap((root) => sourceFiles(root, [".ts", ".tsx"])), ...UI_COPY_FILES];
+}
+
+/** Visible text: JSX text nodes and string literals outside imports and class lists. */
+function visibleStrings(source: string): string[] {
+  const jsxText = [...source.matchAll(/>([^<>{}=;]*[A-Za-z][^<>{}=;]*)</g)].map(
+    ([, text]) => text ?? "",
+  );
+  const literals = source
+    .split("\n")
+    .filter(
+      (line) => !/^\s*(import|export \* from)\b|\bclassName=|\bcn\(|\bsrc=|\bhref=/.test(line),
+    )
+    .flatMap((line) =>
+      [...line.matchAll(/"([^"\\]*(?:\\.[^"\\]*)*)"|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? ""),
+    );
+  return [...jsxText, ...literals]
+    .map((text) => text.trim())
+    .filter((text) => /\s|^[A-Z]/.test(text));
 }
 
 describe("copy rule (§6.4)", () => {
@@ -62,5 +94,21 @@ describe("copy rule (§6.4)", () => {
       .filter(({ text }) => BANNED_COPY_PATTERN.test(text))
       .map(({ file }) => file);
     expect(offenders).toEqual([]);
+  });
+
+  it("keeps all UI copy free of banned jargon", () => {
+    const files = uiFiles();
+    expect(files.length).toBeGreaterThan(20);
+    const offenders = files.flatMap((file) =>
+      visibleStrings(readFileSync(file, "utf8"))
+        .filter((text) => BANNED_COPY_PATTERN.test(text) || EXTRA_BANNED.test(text))
+        .map((text) => `${file.slice(SRC.length)}: ${text}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("uses no em dashes or middle dots in UI files", () => {
+    const offenders = uiFiles().filter((file) => /[\u2014\u00b7]/.test(readFileSync(file, "utf8")));
+    expect(offenders.map((file) => file.slice(SRC.length))).toEqual([]);
   });
 });

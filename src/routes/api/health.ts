@@ -3,9 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getConfig, getEnv } from "../../server/env";
 
 async function serve(): Promise<Response> {
-  const { chain, chainId, demo } = getConfig(await getEnv());
+  const env = await getEnv();
+  const { chain, chainId, demo } = getConfig(env);
+  const social = [
+    ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? ["google"] : []),
+    ...(env.APPLE_CLIENT_ID && env.APPLE_CLIENT_SECRET ? ["apple"] : []),
+  ];
   return Response.json(
-    { ok: true, chain, chainId, demo },
+    { ok: true, chain, chainId, demo, social },
     { headers: { "cache-control": "no-store" } },
   );
 }

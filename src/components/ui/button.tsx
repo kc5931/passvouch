@@ -1,0 +1,81 @@
+import { Button as BaseButton } from "@base-ui/react/button";
+import { LoaderCircle } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+
+import { cn } from "~/lib/utils";
+
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "quiet"
+  | "capsule"
+  | "peach"
+  | "mint"
+  | "link";
+
+const VARIANTS: Record<ButtonVariant, string> = {
+  primary:
+    "min-h-[54px] md:min-h-[58px] px-[22px] bg-pv-action text-pv-on-action text-[17px] md:text-[18px] font-bold tracking-[-0.025em] shadow-[0_6px_14px_-6px_color-mix(in_srgb,var(--action)_70%,transparent)] hover:brightness-[1.06]",
+  secondary:
+    "min-h-[54px] md:min-h-[58px] px-[22px] border-[1.5px] border-pv-edge bg-transparent text-pv-ink text-[17px] md:text-[18px] font-bold tracking-[-0.025em] hover:bg-pv-ink/5",
+  quiet:
+    "min-h-11 px-2 text-pv-muted text-pv-note font-semibold underline underline-offset-4 decoration-pv-edge hover:text-pv-ink",
+  link: "min-h-11 px-1 text-pv-ink text-pv-note font-semibold hover:text-pv-action",
+  capsule:
+    "h-11 px-5 bg-pv-ink text-pv-paper text-pv-note font-bold tracking-[-0.015em] hover:opacity-90",
+  peach:
+    "min-h-[54px] px-[22px] bg-pv-peach text-pv-ink text-pv-body font-bold hover:brightness-[0.98]",
+  mint: "min-h-[54px] px-[22px] bg-pv-mint text-pv-ink text-pv-body font-bold hover:brightness-[0.98]",
+};
+
+const BASE =
+  "pv-press pv-focus inline-flex select-none items-center justify-center gap-2 rounded-pv-round text-center leading-none [-webkit-tap-highlight-color:transparent] aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * Class list for a button look. Use it on a router `Link` for navigation that should look like a
+ * button.
+ */
+export function buttonStyles(variant: ButtonVariant = "primary", className?: string): string {
+  return cn(BASE, VARIANTS[variant], className);
+}
+
+interface ButtonProps extends Omit<ComponentProps<typeof BaseButton>, "className"> {
+  variant?: ButtonVariant;
+  className?: string;
+  busy?: boolean;
+  icon?: ReactNode;
+}
+
+/** Busy keeps the width stable, swaps the icon for a spinner and ignores repeat taps. */
+export function Button({
+  variant = "primary",
+  className,
+  busy = false,
+  icon,
+  children,
+  disabled,
+  onClick,
+  ...props
+}: ButtonProps) {
+  return (
+    <BaseButton
+      {...props}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
+      className={buttonStyles(variant, cn(busy && "cursor-progress", className))}
+      disabled={disabled}
+      focusableWhenDisabled
+      onClick={(event) => {
+        if (busy) return;
+        onClick?.(event);
+      }}
+    >
+      {busy ? (
+        <LoaderCircle aria-hidden className="size-[18px] animate-spin motion-reduce:animate-none" />
+      ) : (
+        icon
+      )}
+      {children}
+    </BaseButton>
+  );
+}

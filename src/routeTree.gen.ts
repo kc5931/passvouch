@@ -10,7 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as BrowseRouteImport } from './routes/browse'
+import { Route as CreateRouteImport } from './routes/create'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SwapsRouteImport } from './routes/swaps'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as TDealIdRouteImport } from './routes/t.$dealId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiOpenapiSplatRouteImport } from './routes/api/openapi/$'
 import { Route as ApiRpcSplatRouteImport } from './routes/api/rpc/$'
@@ -21,9 +27,39 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrowseRoute = BrowseRouteImport.update({
+  id: '/browse',
+  path: '/browse',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreateRoute = CreateRouteImport.update({
+  id: '/create',
+  path: '/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SwapsRoute = SwapsRouteImport.update({
+  id: '/swaps',
+  path: '/swaps',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TDealIdRoute = TDealIdRouteImport.update({
+  id: '/t/$dealId',
+  path: '/t/$dealId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -49,7 +85,13 @@ const ApiDealsIdStreamRoute = ApiDealsIdStreamRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/browse': typeof BrowseRoute
+  '/create': typeof CreateRoute
+  '/sign-in': typeof SignInRoute
+  '/swaps': typeof SwapsRoute
   '/api/health': typeof ApiHealthRoute
+  '/t/$dealId': typeof TDealIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/openapi/$': typeof ApiOpenapiSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
@@ -57,7 +99,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/browse': typeof BrowseRoute
+  '/create': typeof CreateRoute
+  '/sign-in': typeof SignInRoute
+  '/swaps': typeof SwapsRoute
   '/api/health': typeof ApiHealthRoute
+  '/t/$dealId': typeof TDealIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/openapi/$': typeof ApiOpenapiSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
@@ -66,7 +114,13 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/browse': typeof BrowseRoute
+  '/create': typeof CreateRoute
+  '/sign-in': typeof SignInRoute
+  '/swaps': typeof SwapsRoute
   '/api/health': typeof ApiHealthRoute
+  '/t/$dealId': typeof TDealIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/openapi/$': typeof ApiOpenapiSplatRoute
   '/api/rpc/$': typeof ApiRpcSplatRoute
@@ -76,7 +130,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
+    | '/browse'
+    | '/create'
+    | '/sign-in'
+    | '/swaps'
     | '/api/health'
+    | '/t/$dealId'
     | '/api/auth/$'
     | '/api/openapi/$'
     | '/api/rpc/$'
@@ -84,7 +144,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
+    | '/browse'
+    | '/create'
+    | '/sign-in'
+    | '/swaps'
     | '/api/health'
+    | '/t/$dealId'
     | '/api/auth/$'
     | '/api/openapi/$'
     | '/api/rpc/$'
@@ -92,7 +158,13 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/account'
+    | '/browse'
+    | '/create'
+    | '/sign-in'
+    | '/swaps'
     | '/api/health'
+    | '/t/$dealId'
     | '/api/auth/$'
     | '/api/openapi/$'
     | '/api/rpc/$'
@@ -101,7 +173,13 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
+  BrowseRoute: typeof BrowseRoute
+  CreateRoute: typeof CreateRoute
+  SignInRoute: typeof SignInRoute
+  SwapsRoute: typeof SwapsRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  TDealIdRoute: typeof TDealIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiOpenapiSplatRoute: typeof ApiOpenapiSplatRoute
   ApiRpcSplatRoute: typeof ApiRpcSplatRoute
@@ -117,11 +195,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/browse': {
+      id: '/browse'
+      path: '/browse'
+      fullPath: '/browse'
+      preLoaderRoute: typeof BrowseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/create': {
+      id: '/create'
+      path: '/create'
+      fullPath: '/create'
+      preLoaderRoute: typeof CreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/swaps': {
+      id: '/swaps'
+      path: '/swaps'
+      fullPath: '/swaps'
+      preLoaderRoute: typeof SwapsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/t/$dealId': {
+      id: '/t/$dealId'
+      path: '/t/$dealId'
+      fullPath: '/t/$dealId'
+      preLoaderRoute: typeof TDealIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -157,7 +277,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
+  BrowseRoute: BrowseRoute,
+  CreateRoute: CreateRoute,
+  SignInRoute: SignInRoute,
+  SwapsRoute: SwapsRoute,
   ApiHealthRoute: ApiHealthRoute,
+  TDealIdRoute: TDealIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiOpenapiSplatRoute: ApiOpenapiSplatRoute,
   ApiRpcSplatRoute: ApiRpcSplatRoute,
