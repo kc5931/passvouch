@@ -15,10 +15,25 @@ export type BlueprintKind =
 // oxlint-disable-next-line typescript/no-unsafe-enum-assignment
 const CIRCOM = 1 as ZkFramework.Circom;
 
+/**
+ * Must equal the signing (`d=`) domain of the email: the SDK rejects a blueprint whose
+ * `senderDomain` differs from the DKIM domain, and its own Ticketmaster blueprint uses
+ * `email.ticketmaster.com`. Public key lookups on archive.zk.email confirm both live domains.
+ */
 const SENDER_DOMAIN: Record<TicketProvider, string> = {
-  ticketmaster: "ticketmaster.com",
+  ticketmaster: "email.ticketmaster.com",
   axs: "axs.com",
 };
+
+/** The Circom circuit packs each public regex output into 31-byte field elements. */
+const FIELD_BYTES = 31;
+
+function slots(count: number): number {
+  return count * FIELD_BYTES;
+}
+
+/** Same header budget as the SDK's published `TicketMasterInflight` blueprint. */
+const EMAIL_HEADER_MAX_LENGTH = 1536;
 
 const EMAIL_QUERY_SUBJECT: Record<BlueprintKind, string> = {
   "listing-receipt": "order",
@@ -26,15 +41,16 @@ const EMAIL_QUERY_SUBJECT: Record<BlueprintKind, string> = {
   "buyer-transfer-accepted": "you accepted",
 };
 
-function bodyField(
+function field(
+  location: DecomposedRegex["location"],
   name: string,
   label: string,
   maxLength: number,
-  value = "[^\\r\\n]+",
+  value: string,
 ): DecomposedRegex {
   return {
     name,
-    location: "body",
+    location,
     maxLength,
     parts: [
       { isPublic: false, regexDef: label },
@@ -43,30 +59,54 @@ function bodyField(
   };
 }
 
+function bodyField(name: string, label: string, maxLength: number, value = "[^\\r\\n]+") {
+  return field("body", name, label, maxLength, value);
+}
+
+/** Header regexes run on the relaxed-canonicalized header: lowercase names, no space after `:`. */
+const TO_FIELD = field("header", "to", "(\\r\\n|^)to:", slots(4), "[^\\r\\n]+");
+
 const EVENT_FIELDS: DecomposedRegex[] = [
-  bodyField("eventName", "Event: ", 96),
-  bodyField("eventDate", "Date: ", 48),
+  bodyField("eventName", "Event: ", slots(4)),
+  bodyField("eventDate", "Date: ", slots(2)),
 ];
 
 const SEAT_FIELDS: DecomposedRegex[] = [
-  bodyField("section", "Sec(tion)?[.: ]+", 8, "[A-Za-z0-9]+"),
-  bodyField("row", "Row[.: ]+", 8, "[A-Za-z0-9]+"),
-  bodyField("seat", "Seats?[.: ]+", 12, "[0-9][0-9,\\- ]*"),
+  bodyField("section", "Sec(tion)?[.: ]+", slots(1), "[A-Za-z0-9]+"),
+  bodyField("row", "Row[.: ]+", slots(1), "[A-Za-z0-9]+"),
+  bodyField("seat", "Seats?[.: ]+", slots(2), "[0-9][0-9,\\- ]*"),
 ];
 
+const ORDER_ID_FIELD = bodyField(
+  "orderId",
+  "(Order|Confirmation) *(#|No\\.?|Number):? *",
+  24,
+  "[A-Z0-9][A-Z0-9/\\-]+",
+);
+
+/**
+ * Field order mirrors the public-signal layout of `ZkEmailGroth16Verifier`: recipient header, then
+ * event, seat, and name hint. Seller emails carry no seat lines, so the seller circuit has none.
+ */
 const FIELDS: Record<BlueprintKind, DecomposedRegex[]> = {
   "listing-receipt": [
-    bodyField(
-      "orderId",
-      "(Order|Confirmation) *(#|No\\.?|Number):? *",
-      24,
-      "[A-Z0-9][A-Z0-9/\\-]+",
-    ),
+    TO_FIELD,
     ...EVENT_FIELDS,
     ...SEAT_FIELDS,
+    bodyField("ownerName", "Hi ", slots(1), "[^,\\r\\n]+"),
+    ORDER_ID_FIELD,
   ],
-  "seller-transfer-accepted": [...EVENT_FIELDS],
-  "buyer-transfer-accepted": [...EVENT_FIELDS, ...SEAT_FIELDS],
+  "seller-transfer-accepted": [
+    TO_FIELD,
+    ...EVENT_FIELDS,
+    bodyField("recipientHint", "accepted by ", slots(2), "[A-Za-z0-9._%+*\\-]+@[A-Za-z0-9.*\\-]+"),
+  ],
+  "buyer-transfer-accepted": [
+    TO_FIELD,
+    ...EVENT_FIELDS,
+    ...SEAT_FIELDS,
+    bodyField("senderName", "Transfer from ", slots(1), "[A-Za-z][A-Za-z.']*( [A-Z][A-Za-z.']*)?"),
+  ],
 };
 
 /**
@@ -85,6 +125,7 @@ export function blueprintProps(provider: TicketProvider, kind: BlueprintKind): B
     senderDomain: SENDER_DOMAIN[provider],
     emailQuery: `from:${SENDER_DOMAIN[provider]} subject:"${EMAIL_QUERY_SUBJECT[kind]}"`,
     emailBodyMaxLength: 4096,
+    emailHeaderMaxLength: EMAIL_HEADER_MAX_LENGTH,
     removeSoftLinebreaks: true,
     clientZkFramework: CIRCOM,
     serverZkFramework: CIRCOM,

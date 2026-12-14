@@ -10,6 +10,7 @@
     "lint": "oxlint --type-aware .",
     "lint:fix": "oxlint --type-aware . --fix",
     "test": "vitest run",
+    "test:anvil": "vitest run src/server/chain/anvil-e2e.test.ts",
     "test:contracts": "cd contracts && forge test",
     "typecheck": "tsgo --noEmit"
   },

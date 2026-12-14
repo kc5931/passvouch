@@ -84,6 +84,7 @@ export class BaseSepoliaEscrowAdapter implements EscrowAdapter, WalletProvider {
     this.client = createPublicClient({
       chain: config.chainId === 8453 ? base : baseSepolia,
       transport: http(config.rpcUrl),
+      cacheTime: 0,
     }) as PublicClient;
     this.cdp = new CdpClient({
       apiKeyId: config.cdp.apiKeyId,

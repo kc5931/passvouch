@@ -21,6 +21,13 @@ export interface PassVouchEnv {
   CDP_WALLET_SECRET?: string;
   CDP_PAYMASTER_URL?: string;
   ATTESTER_PRIVATE_KEY?: string;
+  /**
+   * Funds gas, mints `TestUSD`, and relays keepers for the JSON-RPC adapter (Anvil, Base Sepolia
+   * without CDP).
+   */
+  DEPLOYER_PRIVATE_KEY?: string;
+  /** Alias for `DEPLOYER_PRIVATE_KEY`. */
+  TESTNET_PRIVATE_KEY?: string;
   DEMO_DKIM_PRIVATE_KEY?: string;
   FEE_RECIPIENT?: string;
   BETTER_AUTH_SECRET?: string;
@@ -31,7 +38,7 @@ export interface PassVouchEnv {
   PUBLIC_APP_URL?: string;
 }
 
-export type ChainSetting = "simulator" | "base-sepolia" | "base";
+export type ChainSetting = "simulator" | "anvil" | "base-sepolia" | "base";
 
 export interface AppConfig {
   chain: ChainSetting;
@@ -54,24 +61,32 @@ export class ConfigError extends Error {
 
 const CHAINS: Record<ChainSetting, { kind: ChainKind; id: ChainId }> = {
   simulator: { kind: "local-simulator", id: 31337 },
+  anvil: { kind: "local-simulator", id: 31337 },
   "base-sepolia": { kind: "base-sepolia", id: 84532 },
   base: { kind: "base-mainnet", id: 8453 },
 };
 
 function parseChain(value: string | undefined): ChainSetting {
   if (value === undefined || value === "") return "simulator";
-  if (value === "simulator" || value === "base-sepolia" || value === "base") return value;
-  throw new ConfigError(`PASSVOUCH_CHAIN must be simulator, base-sepolia or base, got "${value}"`);
+  if (value === "simulator" || value === "anvil" || value === "base-sepolia" || value === "base")
+    return value;
+  throw new ConfigError(
+    `PASSVOUCH_CHAIN must be simulator, anvil, base-sepolia or base, got "${value}"`,
+  );
+}
+
+function isLocalChain(chain: ChainSetting): boolean {
+  return chain === "simulator" || chain === "anvil";
 }
 
 function parseTimerProfile(value: string | undefined, chain: ChainSetting): TimerProfileName {
-  if (value === undefined || value === "") return chain === "simulator" ? "demo" : "standard";
+  if (value === undefined || value === "") return isLocalChain(chain) ? "demo" : "standard";
   if (value === "standard" || value === "demo") return value;
   throw new ConfigError(`PASSVOUCH_TIMER_PROFILE must be standard or demo, got "${value}"`);
 }
 
 function parseDemo(value: string | undefined, chain: ChainSetting): boolean {
-  if (value === undefined || value === "") return chain === "simulator";
+  if (value === undefined || value === "") return isLocalChain(chain);
   if (value === "0" || value === "1") return value === "1";
   throw new ConfigError(`PASSVOUCH_DEMO must be 0 or 1, got "${value}"`);
 }
