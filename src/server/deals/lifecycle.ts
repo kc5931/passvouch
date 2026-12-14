@@ -132,7 +132,7 @@ export async function fundDeal(
   const emailHash = buyerEmailHash(email);
   const commitment = adapter.buyerEmailCommitment(onchainId(deal), emailHash);
   const hint = recipientHintHash(email, PROVIDER_NAME[deal.provider]);
-  await services.db
+  const updated = await services.db
     .update(schema.deals)
     .set({
       buyerTransferEmail: email,
@@ -140,7 +140,15 @@ export async function fundDeal(
       buyerEmailCommitment: commitment,
       recipientHintHash: hint,
     })
-    .where(eq(schema.deals.id, deal.id));
+    .where(
+      and(
+        eq(schema.deals.id, deal.id),
+        eq(schema.deals.buyerUserId, userId),
+        isNull(schema.deals.fundedAt),
+      ),
+    )
+    .returning({ id: schema.deals.id });
+  if (updated.length === 0) throw new AppError("DEAL_NOT_AVAILABLE");
 
   try {
     const wallet = await refreshBalance(services, await ensureWalletRow(services, userId), true);
@@ -162,7 +170,9 @@ export async function fundDeal(
         }),
     );
   } catch (error) {
-    await releaseReservation(services, deal.id, userId);
+    // Do not clear buyer reservation on ambiguous chain timeouts; indexer reconciles via DealFunded.
+    if (!(error instanceof AppError && error.code === "SERVICE_UNAVAILABLE"))
+      await releaseReservation(services, deal.id, userId);
     throw error;
   }
   return viewOf(services, deal.id, userId);

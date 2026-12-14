@@ -1,6 +1,6 @@
 // due deals settle one at a time so relayer transactions stay ordered
 /* oxlint-disable eslint/no-await-in-loop */
-import { and, eq, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, or } from "drizzle-orm";
 
 import { schema } from "../../db";
 import type { DealRow } from "../../db/schema";
@@ -22,7 +22,7 @@ const SWEEP_LIMIT = 25;
 const INDEXER_BATCH_BLOCKS = 2000n;
 const INDEXER_SAFE_DEPTH = 2n;
 
-const WAITING_REVERTS = new Set(["DeadlineNotReached", "ChallengeWindowOpen", "NotClaimPending"]);
+const WAITING_REVERTS = new Set(["DeadlineNotReached", "ChallengeWindowOpen"]);
 
 export type KeeperOutcome = "settled" | "waiting" | "idle" | "retry" | "gave_up";
 
@@ -134,6 +134,7 @@ export async function sweepKeeper(services: Services): Promise<KeeperResult[]> {
         ),
       ),
     )
+    .orderBy(asc(schema.deals.refundableAt), asc(schema.deals.claimWindowEndsAt))
     .limit(SWEEP_LIMIT);
   const results: KeeperResult[] = [];
   for (const { id } of due)

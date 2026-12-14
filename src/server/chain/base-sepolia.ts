@@ -184,6 +184,8 @@ export class BaseSepoliaEscrowAdapter implements EscrowAdapter, WalletProvider {
       throw new ChainUnavailableError(error instanceof Error ? error.message : "chain unavailable");
     }
     const receipt = await this.client.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success")
+      throw new ChainUnavailableError("transaction reverted on chain");
     const block = await this.client.getBlock({ blockNumber: receipt.blockNumber });
     const logs = decodeEscrowLogs(
       receipt.logs.filter((log) => log.address.toLowerCase() === this.escrowAddress),

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, max } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, max } from "drizzle-orm";
 
 import type { Db } from "../../db";
 import { schema } from "../../db";
@@ -44,7 +44,10 @@ async function latestSeq(db: Db, dealId: string): Promise<number> {
 }
 
 async function loadDeal(db: Db, dealId: string) {
-  const [deal] = await db.select().from(schema.deals).where(eq(schema.deals.id, dealId));
+  const [deal] = await db
+    .select()
+    .from(schema.deals)
+    .where(and(eq(schema.deals.id, dealId), isNull(schema.deals.deletedAt)));
   return deal ?? null;
 }
 
@@ -121,7 +124,7 @@ export function createDealStream(options: DealStreamOptions): ReadableStream<Uin
 
       send("retry: 3000\n\n");
       const deal = await loadDeal(db, dealId);
-      if (!deal) {
+      if (!deal || (!deal.openedAt && roleOf(deal, viewer) !== "seller")) {
         emit({ event: "stream_error", data: { code: "NOT_FOUND" } });
         close();
         return;

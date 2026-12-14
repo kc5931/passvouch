@@ -218,7 +218,7 @@ contract StubSeller is IGroth16VerifierSeller {
         ok = value;
     }
 
-    function verifyProof(uint256[2] calldata, uint256[2][2] calldata, uint256[2] calldata, uint256[20] calldata)
+    function verifyProof(uint256[2] calldata, uint256[2][2] calldata, uint256[2] calldata, uint256[22] calldata)
         external
         view
         returns (bool)
@@ -359,12 +359,25 @@ contract ZkEmailGroth16VerifierTest is Test {
     }
 
     function test_sellerClaimCarriesRecipientHintAndOptionalSeats() public view {
-        uint256[] memory s = _head(20);
+        uint256[] memory s = _head(22);
         _put(s, 16, _pack("j*@gmail.com", 2));
         EmailClaim memory c = verifier.verifyEmail(ProofKind.SellerTransferAccepted, _proof(s, 0));
         assertEq(c.recipientHintHash, keccak256(CanonicalTicket.canonMaskedHint(bytes("j*@gmail.com"))));
         assertEq(c.seatHashes.length, 0);
         assertEq(c.nameHintHash, bytes32(0));
+    }
+
+    function test_sellerClaimWithSeatsReadsSeatSlotsNotRecipientHint() public view {
+        uint256[] memory s = _head(22);
+        _put(s, 16, _pack("j*@gmail.com", 2));
+        _put(s, 18, _pack("SEC 101", 1));
+        _put(s, 19, _pack("ROW A", 1));
+        _put(s, 20, _pack("5, 6", 2));
+        EmailClaim memory c = verifier.verifyEmail(ProofKind.SellerTransferAccepted, _proof(s, 0));
+        assertEq(c.recipientHintHash, keccak256(CanonicalTicket.canonMaskedHint(bytes("j*@gmail.com"))));
+        assertEq(c.seatHashes.length, 2);
+        assertEq(c.seatHashes[0], _expectedSeatHash("5"));
+        assertEq(c.seatHashes[1], _expectedSeatHash("6"));
     }
 
     function test_buyerClaimCarriesSeatsAndSenderName() public view {
@@ -441,7 +454,7 @@ contract ZkEmailGroth16VerifierTest is Test {
         assertEq(verifier.verifierKind(), keccak256("ZKEMAIL_GROTH16_V1"));
         assertEq(verifier.dkimRegistry(), address(registry));
         assertEq(verifier.LISTING_SIGNALS(), 21);
-        assertEq(verifier.SELLER_SIGNALS(), 20);
+        assertEq(verifier.SELLER_SIGNALS(), 22);
         assertEq(verifier.BUYER_SIGNALS(), 21);
     }
 

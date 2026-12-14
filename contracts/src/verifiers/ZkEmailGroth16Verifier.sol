@@ -17,7 +17,7 @@ interface IGroth16VerifierListing {
 
 /// @notice snarkjs-generated verifier for a seller-side transfer accepted circuit.
 interface IGroth16VerifierSeller {
-    function verifyProof(uint256[2] calldata pA, uint256[2][2] calldata pB, uint256[2] calldata pC, uint256[20] calldata pubSignals)
+    function verifyProof(uint256[2] calldata pA, uint256[2][2] calldata pB, uint256[2] calldata pC, uint256[22] calldata pubSignals)
         external
         view
         returns (bool);
@@ -36,7 +36,7 @@ interface IGroth16VerifierBuyer {
 /// @dev Public signals, in order:
 /// `[0] dkimPublicKeyHash, [1] emailNullifier, [2] emailTimestamp, [3] subject, [4..5] dkimDomain, [6..9] to`, then
 ///  - listing (21): `[10..13] eventName, [14..15] eventDate, [16] section, [17] row, [18..19] seats, [20] ownerName`
-///  - seller transfer (20): `[10..13] eventName, [14..15] eventDate, [16..17] recipientHint, [18..19] seats (optional)`
+///  - seller transfer (22): `[10..13] eventName, [14..15] eventDate, [16..17] recipientHint, [18] section, [19] row, [20..21] seats (optional)`
 ///  - buyer transfer (21): `[10..13] eventName, [14..15] eventDate, [16] section, [17] row, [18..19] seats, [20] senderName`
 /// Strings are packed 31 bytes per field, little-endian, zero-padded.
 contract ZkEmailGroth16Verifier is IZkEmailVerifier, DomainAllowlist {
@@ -44,7 +44,7 @@ contract ZkEmailGroth16Verifier is IZkEmailVerifier, DomainAllowlist {
 
     bytes32 public constant VERIFIER_KIND = keccak256("ZKEMAIL_GROTH16_V1");
     uint256 public constant LISTING_SIGNALS = 21;
-    uint256 public constant SELLER_SIGNALS = 20;
+    uint256 public constant SELLER_SIGNALS = 22;
     uint256 public constant BUYER_SIGNALS = 21;
     uint256 internal constant FIELD_BYTES = 31;
 
@@ -118,16 +118,16 @@ contract ZkEmailGroth16Verifier is IZkEmailVerifier, DomainAllowlist {
         bytes[] memory seats = CanonicalTicket.expandSeats(_unpack(s, 18, 2));
         if (seatIndex >= seats.length) revert InvalidProof();
         claim.seatHashes = new bytes32[](1);
-        claim.seatHashes[0] = _seatHash(claim.provider, eventName, eventDate, s, seats[seatIndex]);
+        claim.seatHashes[0] = _seatHash(claim.provider, eventName, eventDate, s, 16, 17, seats[seatIndex]);
         claim.nameHintHash = CanonicalTicket.nameHintHash(_unpack(s, 20, 1));
     }
 
     function _fillSeller(EmailClaim memory claim, uint256[] memory s) private pure {
         (bytes memory eventName, bytes memory eventDate) = _eventFields(claim, s);
         claim.recipientHintHash = _hashOrZero(CanonicalTicket.canonMaskedHint(_unpack(s, 16, 2)));
-        bytes memory rawSeats = _unpack(s, 18, 2);
+        bytes memory rawSeats = _unpack(s, 20, 2);
         if (rawSeats.length == 0) return;
-        _fillSeatHashes(claim, s, eventName, eventDate, rawSeats);
+        _fillSeatHashes(claim, s, 18, 19, eventName, eventDate, rawSeats);
     }
 
     function _fillBuyer(EmailClaim memory claim, uint256[] memory s) private pure {
@@ -135,12 +135,14 @@ contract ZkEmailGroth16Verifier is IZkEmailVerifier, DomainAllowlist {
         claim.nameHintHash = CanonicalTicket.nameHintHash(_unpack(s, 20, 1));
         bytes memory rawSeats = _unpack(s, 18, 2);
         if (rawSeats.length == 0) return;
-        _fillSeatHashes(claim, s, eventName, eventDate, rawSeats);
+        _fillSeatHashes(claim, s, 16, 17, eventName, eventDate, rawSeats);
     }
 
     function _fillSeatHashes(
         EmailClaim memory claim,
         uint256[] memory s,
+        uint256 sectionSlot,
+        uint256 rowSlot,
         bytes memory eventName,
         bytes memory eventDate,
         bytes memory rawSeats
@@ -148,7 +150,7 @@ contract ZkEmailGroth16Verifier is IZkEmailVerifier, DomainAllowlist {
         bytes[] memory seats = CanonicalTicket.expandSeats(rawSeats);
         claim.seatHashes = new bytes32[](seats.length);
         for (uint256 i; i < seats.length; ++i) {
-            claim.seatHashes[i] = _seatHash(claim.provider, eventName, eventDate, s, seats[i]);
+            claim.seatHashes[i] = _seatHash(claim.provider, eventName, eventDate, s, sectionSlot, rowSlot, seats[i]);
         }
     }
 
@@ -170,10 +172,12 @@ contract ZkEmailGroth16Verifier is IZkEmailVerifier, DomainAllowlist {
         bytes memory eventName,
         bytes memory eventDate,
         uint256[] memory s,
+        uint256 sectionSlot,
+        uint256 rowSlot,
         bytes memory seat
     ) private pure returns (bytes32) {
-        bytes memory section = CanonicalTicket.canonSeatField(_unpack(s, 16, 1), CanonicalTicket.SeatField.Section);
-        bytes memory row = CanonicalTicket.canonSeatField(_unpack(s, 17, 1), CanonicalTicket.SeatField.Row);
+        bytes memory section = CanonicalTicket.canonSeatField(_unpack(s, sectionSlot, 1), CanonicalTicket.SeatField.Section);
+        bytes memory row = CanonicalTicket.canonSeatField(_unpack(s, rowSlot, 1), CanonicalTicket.SeatField.Row);
         return CanonicalTicket.seatHash(provider, eventName, eventDate, section, row, seat);
     }
 
@@ -194,8 +198,8 @@ contract ZkEmailGroth16Verifier is IZkEmailVerifier, DomainAllowlist {
             ok = listingVerifier.verifyProof(a, b, c, fixedSignals);
         } else if (kind == ProofKind.SellerTransferAccepted) {
             if (s.length != SELLER_SIGNALS) revert InvalidProof();
-            uint256[20] memory fixedSignals;
-            for (uint256 i; i < 20; ++i) {
+            uint256[22] memory fixedSignals;
+            for (uint256 i; i < 22; ++i) {
                 fixedSignals[i] = s[i];
             }
             ok = sellerVerifier.verifyProof(a, b, c, fixedSignals);

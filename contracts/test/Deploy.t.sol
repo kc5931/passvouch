@@ -2,13 +2,30 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {Provider} from "../src/IZkEmailVerifier.sol";
+import {EmailClaim, IZkEmailVerifier, ProofKind, Provider} from "../src/IZkEmailVerifier.sol";
 import {PassVouchEscrow} from "../src/PassVouchEscrow.sol";
 import {TestUSD} from "../src/TestUSD.sol";
 import {AttestedDkimVerifier} from "../src/verifiers/AttestedDkimVerifier.sol";
 import {DKIMRegistry} from "../src/verifiers/DKIMRegistry.sol";
 import {Deploy} from "../script/Deploy.s.sol";
 import {MockZkEmailVerifier} from "./mocks/MockZkEmailVerifier.sol";
+
+/// @dev Minimal production-kind stub for mainnet deploy dry-runs.
+contract StubProdVerifier is IZkEmailVerifier {
+    address public immutable dkimRegistry;
+
+    constructor(address registry_) {
+        dkimRegistry = registry_;
+    }
+
+    function verifyEmail(ProofKind, bytes calldata) external pure returns (EmailClaim memory) {
+        revert InvalidProof();
+    }
+
+    function verifierKind() external pure returns (bytes32) {
+        return keccak256("ZKEMAIL_GROTH16_V1");
+    }
+}
 
 /// @dev Dry-runs the deploy script in memory. Nothing is broadcast.
 contract DeployTest is Test {
@@ -121,10 +138,20 @@ contract DeployTest is Test {
     //////////////////////////////////////////////////////////////*/
 
     function _productionVerifier() internal returns (address) {
-        vm.chainId(31_337);
-        address v = address(new MockZkEmailVerifier());
         vm.chainId(8453);
-        return v;
+        return address(new StubProdVerifier(makeAddr("dkim-registry")));
+    }
+
+    function test_mainnet_refusesMockVerifier() public {
+        vm.chainId(31_337);
+        address mock = address(new MockZkEmailVerifier());
+        vm.chainId(8453);
+        Deploy.Config memory c = _config("standard");
+        c.verifier = mock;
+        c.token = BASE_USDC;
+        c.owner = owner;
+        vm.expectRevert(Deploy.AttestedVerifierForbidden.selector);
+        script.deploy(c);
     }
 
     function test_mainnet_refusesDemoTimers() public {

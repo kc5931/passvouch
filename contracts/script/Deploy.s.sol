@@ -32,6 +32,7 @@ contract Deploy is Script {
 
     address internal constant BASE_USDC = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
     bytes32 internal constant ATTESTED_KIND = keccak256("ATTESTED_DKIM_V1");
+    bytes32 internal constant GROTH16_KIND = keccak256("ZKEMAIL_GROTH16_V1");
 
     struct Config {
         string timerProfile;
@@ -122,7 +123,7 @@ contract Deploy is Script {
         returns (Deployment memory d)
     {
         if (keccak256(bytes(config.timerProfile)) != keccak256("standard")) revert DemoTimersForbidden(block.chainid);
-        if (config.verifier == address(0) || IZkEmailVerifier(config.verifier).verifierKind() == ATTESTED_KIND) {
+        if (config.verifier == address(0) || IZkEmailVerifier(config.verifier).verifierKind() != GROTH16_KIND) {
             revert AttestedVerifierForbidden();
         }
         if (config.token == address(0)) revert TestTokenForbidden();

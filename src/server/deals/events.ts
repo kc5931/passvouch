@@ -42,21 +42,27 @@ const secondsIso = (value: number) => isoFromMs(value * 1000);
 const nextSeq = (dealId: string) =>
   sql<number>`(SELECT COALESCE(MAX(${schema.dealEvents.seq}), 0) + 1 FROM ${schema.dealEvents} WHERE ${schema.dealEvents.dealId} = ${dealId})`;
 
-async function buyerMatches(
+async function resolveBuyerFromLog(
   db: Db,
   deal: DealRow,
   log: Extract<EscrowLog, { name: "DealFunded" }>,
-): Promise<boolean> {
-  if (deal.buyerUserId === null) return false;
-  if (deal.buyerEmailCommitment !== log.buyerEmailCommitment) return false;
-  if (deal.recipientHintHash !== log.recipientHintHash) return false;
+): Promise<{ buyerUserId: string | null; verified: boolean }> {
   const [wallet] = await db
-    .select({ address: schema.wallets.address })
+    .select({ userId: schema.wallets.userId })
     .from(schema.wallets)
     .where(
-      and(eq(schema.wallets.userId, deal.buyerUserId), eq(schema.wallets.chainId, deal.chainId)),
+      and(
+        eq(schema.wallets.chainId, deal.chainId),
+        eq(schema.wallets.address, log.buyer.toLowerCase()),
+      ),
     );
-  return wallet?.address.toLowerCase() === log.buyer.toLowerCase();
+  const buyerUserId = wallet?.userId ?? deal.buyerUserId;
+  const verified =
+    wallet !== undefined &&
+    deal.buyerUserId === wallet.userId &&
+    deal.buyerEmailCommitment === log.buyerEmailCommitment &&
+    deal.recipientHintHash === log.recipientHintHash;
+  return { buyerUserId, verified };
 }
 
 type RefundReason = Extract<DealEventPayload, { type: "refunded" }>["reason"];
@@ -131,10 +137,11 @@ async function planFor(db: Db, log: EscrowLog, deal: DealRow, timers: TimerConfi
         events: [{ type: "opened", payload: { type: "opened" }, actor: "seller" }],
       };
     case "DealFunded": {
-      const verified = await buyerMatches(db, deal, log);
+      const { buyerUserId, verified } = await resolveBuyerFromLog(db, deal, log);
       const refundableAt = log.transferWindowEndsAt + timers.settlementGrace;
       return {
         patch: {
+          buyerUserId,
           fundedAt: seconds(log.fundedAt),
           transferWindowEndsAt: seconds(log.transferWindowEndsAt),
           refundableAt: seconds(refundableAt),

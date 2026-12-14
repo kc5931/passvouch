@@ -156,7 +156,8 @@ function resolve(
   deal.reason = reason;
   deal.resolvedAt = now;
   if (burn) state.listingBurned[deal.listingNullifier] = true;
-  delete state.listingLockOf[deal.listingNullifier];
+  if (state.listingLockOf[deal.listingNullifier] === dealId)
+    delete state.listingLockOf[deal.listingNullifier];
   let sellerAmount = 0n;
   let feeAmount = 0n;
   let buyerAmount = 0n;
