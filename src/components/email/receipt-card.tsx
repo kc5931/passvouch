@@ -43,6 +43,7 @@ export function ReceiptCard({
           </p>
         </div>
         <Button
+          attached
           icon={
             busy ? (
               <Clock aria-hidden className="size-5" />

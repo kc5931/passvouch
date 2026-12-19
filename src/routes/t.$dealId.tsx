@@ -10,6 +10,7 @@ import {
 } from "~/components/deal/outcomes";
 import { SellerTracker } from "~/components/deal/seller-tracker";
 import { BuyerTracker } from "~/components/deal/tracker";
+import { DealDialog } from "~/components/deal/tracker-layout";
 import { useDealActions } from "~/components/deal/use-deal-actions";
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { Page } from "~/components/layout/page";
@@ -66,16 +67,23 @@ function DealScreen({ dealId }: { dealId: string }) {
       </Page>
     );
   }
+  const panel = (
+    <DealPanel
+      actions={actions}
+      deal={deal}
+      reconnecting={stream.reconnecting}
+      startInCheckout={search.checkout === "1"}
+      onRetry={() => void query.refetch()}
+    />
+  );
+  const visitor = deal.viewerRole === "visitor";
+  if (visitor && deal.status !== "cancelled") return panel;
+  if (deal.viewerRole === "buyer" && ["pending_open", "open", "reserved"].includes(deal.status))
+    return panel;
   return (
     <>
-      {deal.viewerRole !== "visitor" ? <SwapsContent /> : null}
-      <DealPanel
-        actions={actions}
-        deal={deal}
-        reconnecting={stream.reconnecting}
-        startInCheckout={search.checkout === "1"}
-        onRetry={() => void query.refetch()}
-      />
+      {visitor ? null : <SwapsContent />}
+      <DealDialog visitor={visitor}>{panel}</DealDialog>
     </>
   );
 }

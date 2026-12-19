@@ -224,7 +224,7 @@ function Payment({ deal, fund }: { deal: DealViewT; fund: CheckoutProps["fund"] 
 
 export function Checkout({ deal, fund, onBack }: CheckoutProps) {
   return (
-    <div className="relative isolate">
+    <div className="motion-safe:ease-pv-out relative isolate motion-safe:transition-[opacity,translate] motion-safe:duration-150 motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0">
       <div
         aria-hidden
         className="absolute inset-x-0 top-0 -z-10 hidden h-[70px] bg-(--wallet-backdrop) md:block"

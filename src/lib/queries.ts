@@ -31,6 +31,7 @@ export function api(): PassVouchClient {
 export const isBrowser = typeof document !== "undefined";
 
 const Health = z.object({
+  chainId: z.number(),
   demo: z.boolean(),
   timerProfile: z.enum(["standard", "demo"]),
   social: z.array(z.enum(["google", "apple"])).default([]),
@@ -42,6 +43,7 @@ export const PUBLIC_PREFIX = "public";
 export const keys = {
   health: [PUBLIC_PREFIX, "health"] as const,
   publicList: (input: PublicListInput) => [PUBLIC_PREFIX, "deals", input] as const,
+  persona: ["switch-persona"] as const,
   me: ["me"] as const,
   wallet: ["wallet"] as const,
   deal: (dealId: string) => ["deal", dealId] as const,

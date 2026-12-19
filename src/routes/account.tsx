@@ -145,7 +145,7 @@ function Profile() {
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-[3px] [overflow-wrap:anywhere]">
           <p className="text-lg leading-[1.13] font-[660] md:text-[21px]">{user.name}</p>
-          <p className="text-pv-muted text-[13px] font-[465] tracking-[-0.02em] md:text-base">
+          <p className="text-pv-muted min-h-[3em] text-[13px] font-[465] tracking-[-0.02em] min-[420px]:min-h-0 md:text-base">
             {user.email.split("@").map((part, index) =>
               index ? (
                 <span key={part}>

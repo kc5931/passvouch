@@ -132,6 +132,7 @@ function EmailFileInput({ picker }: { picker: Picker }) {
   const { receipt, gmail, pending, setDialog, input, pick } = picker;
   const help = (
     <Button
+      attached={receipt}
       disabled={pending}
       variant="link"
       className={cn(
@@ -276,8 +277,12 @@ function EmailDialogs({ props, picker }: { props: EmailSourceProps; picker: Pick
       {dialog === "help" && !shared ? (
         <FileHelp onClose={close} chooseFile={chooseFile} receipt={picker.receipt} />
       ) : null}
-      {dialog === "sample" && picker.demo ? (
-        <SampleReceipt onClose={close} onSample={() => void picker.chooseSample()} />
+      {picker.receipt && picker.demo ? (
+        <SampleReceipt
+          open={dialog === "sample"}
+          onClose={close}
+          onSample={() => void picker.chooseSample()}
+        />
       ) : null}
       {receiptFailure ? (
         <ReceiptError

@@ -30,19 +30,27 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BASE =
-  "pv-press pv-focus inline-flex select-none items-center justify-center gap-2 rounded-pv-control text-center leading-none [-webkit-tap-highlight-color:transparent] aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-60";
+  "pv-focus inline-flex select-none items-center justify-center gap-2 rounded-pv-control text-center leading-none [-webkit-tap-highlight-color:transparent] aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * Class list for a button look. Use it on a router `Link` for navigation that should look like a
  * button.
  */
-export function buttonStyles(variant: ButtonVariant = "primary", className?: string): string {
-  return cn(BASE, VARIANTS[variant], className);
+export function buttonStyles(
+  variant: ButtonVariant = "primary",
+  className?: string,
+  attached = false,
+): string {
+  const press = attached
+    ? "transition-[filter,background-color] duration-100 ease-pv-out focus-visible:-outline-offset-4 active:not-aria-disabled:brightness-90"
+    : "pv-press";
+  return cn(BASE, VARIANTS[variant], press, className);
 }
 
 interface ButtonProps extends Omit<ComponentProps<typeof BaseButton>, "className"> {
   variant?: ButtonVariant;
   className?: string;
+  attached?: boolean;
   busy?: boolean;
   icon?: ReactNode;
 }
@@ -51,6 +59,7 @@ interface ButtonProps extends Omit<ComponentProps<typeof BaseButton>, "className
 export function Button({
   variant = "primary",
   className,
+  attached = false,
   busy = false,
   icon,
   children,
@@ -63,7 +72,7 @@ export function Button({
       {...props}
       aria-busy={busy || undefined}
       aria-disabled={busy || disabled || undefined}
-      className={buttonStyles(variant, cn(busy && "cursor-progress", className))}
+      className={buttonStyles(variant, cn(busy && "cursor-progress", className), attached)}
       disabled={busy || disabled}
       focusableWhenDisabled
       onClick={(event) => {

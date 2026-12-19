@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 
@@ -10,7 +10,7 @@ import { InlineError, Skeleton } from "~/components/ui/status";
 import { safeNext, startSocialSignIn, useHealth, useMe } from "~/lib/auth";
 import { formatEventDate, ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
-import { dealQuery } from "~/lib/queries";
+import { dealQuery, keys } from "~/lib/queries";
 import { cn } from "~/lib/utils";
 import { NanoId } from "~/shared/schemas";
 import type { DealViewT } from "~/shared/schemas";
@@ -76,7 +76,9 @@ function SignInPage() {
   const ticket = checkout && deal.data?.status === "open" ? deal.data : null;
   const demo = health.data?.demo ?? false;
   const social = health.data?.social ?? [];
-  const user = me.data?.user;
+  const changingPersona = useIsMutating({ mutationKey: keys.persona });
+  const leaving = useRouterState({ select: (state) => state.location.pathname !== "/sign-in" });
+  const user = changingPersona || leaving ? null : me.data?.user;
   const failed = health.isError && !health.data;
   const noMethods = health.isSuccess && !demo && social.length === 0;
   const demoOnly = demo && !social.length;

@@ -1,12 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowUpRight, X } from "lucide-react";
-import { useRef } from "react";
+import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { TicketPrint, ticketPalette } from "~/components/ticket/print";
 import { buttonStyles } from "~/components/ui/button";
+import { backdropMotion, sheetMotion } from "~/components/ui/dialog";
 import { formatEventDate, PROVIDER_LABEL } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { cn } from "~/lib/utils";
@@ -97,6 +98,53 @@ function TicketSummary({ deal }: { deal: DealViewT }) {
   );
 }
 
+type BackHandler = (() => void) | undefined;
+const SheetBack = createContext<{ current: BackHandler } | null>(null);
+
+export function DealDialog({
+  children,
+  visitor = false,
+}: {
+  children: ReactNode;
+  visitor?: boolean;
+}) {
+  const router = useRouter();
+  const back = useRef<BackHandler>(undefined);
+  const popup = useRef<HTMLDivElement>(null);
+  return (
+    <Dialog.Root
+      defaultOpen
+      onOpenChange={(open, details) => {
+        if (open || !back.current) return;
+        details.cancel();
+        back.current();
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) void router.navigate({ to: visitor ? "/browse" : "/swaps" });
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop
+          className={cn(
+            backdropMotion,
+            "fixed inset-0 z-40 bg-[#10101b99] backdrop-blur-[4px] [[data-doop-theme=dark]_&]:bg-[#030407b0]",
+          )}
+        />
+        <Dialog.Popup
+          ref={popup}
+          initialFocus={popup}
+          className={cn(
+            sheetMotion,
+            "text-pv-ink fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-16px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-[24px] bg-(--app-panel) text-[16px] leading-[1.43] tracking-[-0.006em] [overflow-wrap:anywhere] shadow-[0_24px_44px_#00000026] outline-none md:inset-auto md:start-1/2 md:top-1/2 md:max-h-[94dvh] md:w-[510px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[26px]",
+          )}
+        >
+          <SheetBack.Provider value={back}>{children}</SheetBack.Provider>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 export function DealSheet({
   deal,
   children,
@@ -106,49 +154,46 @@ export function DealSheet({
   onBack,
   reconnecting,
 }: SheetProps) {
-  const router = useRouter();
-  const popup = useRef<HTMLDivElement>(null);
-  function changeOpen(open: boolean) {
-    if (open) return;
-    if (onBack) return onBack();
-    void router.navigate({ to: deal.viewerRole === "visitor" ? "/browse" : "/swaps" });
-  }
+  const backRef = useContext(SheetBack);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!backRef) throw new Error("DealSheet requires DealDialog");
+    backRef.current = onBack;
+    return () => {
+      backRef.current = undefined;
+    };
+  }, [backRef, onBack]);
+  useLayoutEffect(() => {
+    const panel = content.current?.parentElement;
+    if (!panel) return;
+    panel.scrollTop = 0;
+    panel.focus({ preventScroll: true });
+  }, []);
   return (
-    <Dialog.Root open onOpenChange={changeOpen}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-[#10101b99] backdrop-blur-[4px] [[data-doop-theme=dark]_&]:bg-[#030407b0]" />
-        <Dialog.Popup
-          ref={popup}
-          initialFocus={popup}
-          className="text-pv-ink fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-16px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-[24px] bg-(--app-panel) text-[16px] leading-[1.43] tracking-[-0.006em] [overflow-wrap:anywhere] shadow-[0_24px_44px_#00000026] outline-none md:inset-auto md:start-1/2 md:top-1/2 md:max-h-[94dvh] md:w-[510px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[26px]"
-        >
-          <Dialog.Close
-            aria-label="Close"
-            className={cn(
-              "pv-focus pv-press absolute after:absolute after:-inset-1 z-10 grid size-9 place-items-center rounded-full bg-(--app-cream) text-(--app-brick) hover:brightness-95",
-              confirmTitle
-                ? "end-[21px] top-[21px] md:end-[30px] md:top-[25px]"
-                : "end-3.5 top-3.5",
-            )}
-          >
-            <X aria-hidden className="size-[19px]" strokeWidth={1.8} />
-          </Dialog.Close>
-          {confirmTitle ? null : (header ?? <TicketHeader deal={deal} label={label} />)}
-          <div className="pb-safe-or-8.5 flex flex-col gap-[18px] px-[21px] pt-[21px] md:px-[30px] md:pt-[25px] md:pb-[26px]">
-            {confirmTitle ? (
-              <>
-                <div className="flex min-h-9 items-center pe-11">
-                  <Heading>{confirmTitle}</Heading>
-                </div>
-                <TicketSummary deal={deal} />
-              </>
-            ) : null}
-            {reconnecting ? <output className={noteText}>Reconnecting to your swap…</output> : null}
-            {children}
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <div ref={content}>
+      <Dialog.Close
+        aria-label="Close"
+        className={cn(
+          "pv-focus pv-press absolute after:absolute after:-inset-1 z-10 grid size-9 place-items-center rounded-full bg-(--app-cream) text-(--app-brick) hover:brightness-95",
+          confirmTitle ? "end-[21px] top-[21px] md:end-[30px] md:top-[25px]" : "end-3.5 top-3.5",
+        )}
+      >
+        <X aria-hidden className="size-[19px]" strokeWidth={1.8} />
+      </Dialog.Close>
+      {confirmTitle ? null : (header ?? <TicketHeader deal={deal} label={label} />)}
+      <div className="pb-safe-or-8.5 flex flex-col gap-[18px] px-[21px] pt-[21px] md:px-[30px] md:pt-[25px] md:pb-[26px]">
+        {confirmTitle ? (
+          <>
+            <div className="flex min-h-9 items-center pe-11">
+              <Heading>{confirmTitle}</Heading>
+            </div>
+            <TicketSummary deal={deal} />
+          </>
+        ) : null}
+        {reconnecting ? <output className={noteText}>Reconnecting to your swap…</output> : null}
+        {children}
+      </div>
+    </div>
   );
 }
 

@@ -39,7 +39,7 @@ export function LabeledSwitch({
         aria-labelledby={labelId}
         checked={checked}
         disabled={disabled}
-        className="pv-focus pv-hit pv-press rounded-pv-round bg-pv-muted data-[checked]:bg-pv-fern relative inline-flex h-7 w-[46px] shrink-0 items-center p-[3px] transition-colors duration-150"
+        className="pv-focus pv-hit pv-press rounded-pv-round bg-pv-muted data-[checked]:bg-pv-fern relative inline-flex h-7 w-[46px] shrink-0 items-center p-[3px]"
         onCheckedChange={onCheckedChange}
       >
         <BaseSwitch.Thumb className="ease-pv-out block size-[22px] rounded-full bg-white shadow-sm transition-transform duration-150 data-[checked]:translate-x-[18px] motion-reduce:transition-none" />

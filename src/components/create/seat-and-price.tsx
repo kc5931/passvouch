@@ -170,7 +170,7 @@ export function PriceField({
       className="max-md:border-pv-line md:bg-pv-peach @container flex flex-col gap-[11px] max-md:border-b max-md:pb-[15px] md:gap-4 md:rounded-[22px] md:px-6 md:py-[21px]"
       invalid={!!error}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_44%] gap-3">
+      <div className="grid min-h-[98px] grid-cols-[minmax(0,1fr)_44%] gap-3">
         <div className="flex min-w-0 flex-col gap-[6px]">
           <Field.Label className="text-base leading-[1.25] font-semibold tracking-[-0.015em] md:text-[17px]">
             Your price<span className="sr-only"> in US dollars</span>
@@ -227,17 +227,19 @@ export function PriceField({
           )}
         </div>
       </div>
-      {error ? (
-        <Field.Error match className="text-[15px] font-medium text-(--app-wine)">
-          {error}
-        </Field.Error>
-      ) : (
-        <p className="text-pv-muted text-[14px] leading-[1.4] md:text-base">
-          {money
-            ? `Assuming a 30% fee, the estimated StubHub total is ${formatDollars(money.priceCents + money.comparisonFeeCents)}. Your buyer would save about ${formatDollars(money.comparisonFeeCents)}.`
-            : "Buyers pay no fee. You pay 1% when the swap completes."}
-        </p>
-      )}
+      <div className="min-h-[2lh] text-[14px] leading-[1.4] md:text-base @max-[345px]:min-h-[3lh]">
+        {error ? (
+          <Field.Error match className="text-[15px] font-medium text-(--app-wine)">
+            {error}
+          </Field.Error>
+        ) : (
+          <p className="text-pv-muted text-[14px] leading-[1.4] md:text-base">
+            {money
+              ? `At a 30% fee, StubHub would cost ${formatDollars(money.priceCents + money.comparisonFeeCents)}. Your buyer saves ${formatDollars(money.comparisonFeeCents)} here.`
+              : "Buyers pay no fee. You pay 1% when the swap completes."}
+          </p>
+        )}
+      </div>
     </Field.Root>
   );
 }

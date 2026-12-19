@@ -62,6 +62,7 @@ export function personaOf(name: string | undefined): Persona | null {
 export function useSwitchPersona() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: keys.persona,
     mutationFn: async (persona: Persona) => {
       const response = await fetch("/api/auth/demo-persona", {
         method: "POST",

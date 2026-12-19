@@ -57,14 +57,16 @@ export function FileHelp({ onClose, chooseFile, receipt }: PickerActions & { rec
 }
 
 export function SampleReceipt({
+  open,
   onClose,
   onSample,
 }: {
   onClose: () => void;
+  open: boolean;
   onSample: () => void;
 }) {
   return (
-    <Modal open title="Try a sample receipt" onOpenChange={(open) => !open && onClose()}>
+    <Modal open={open} title="Try a sample receipt" onOpenChange={(next) => !next && onClose()}>
       <div className="relative flex min-h-28 flex-col justify-center overflow-hidden rounded-[21px] bg-(--app-royal) p-5 text-(--app-sky)">
         <TicketPrint
           title="Sample ticket"

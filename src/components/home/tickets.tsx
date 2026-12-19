@@ -67,7 +67,7 @@ export function HomeTicket({ deal, second = false }: { deal: DealSummaryT; secon
           {formatDollars(money.priceCents)}{" "}
           <ArrowRight
             aria-hidden
-            className="size-[18px] group-hover:translate-x-0.5 motion-safe:transition-transform @min-[424px]:size-[22px]"
+            className="size-[18px] motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 @min-[424px]:size-[22px]"
           />
         </span>
       </div>

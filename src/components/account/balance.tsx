@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 
 import { TicketPrint } from "~/components/ticket/print";
 import { Button } from "~/components/ui/button";
-import { Skeleton } from "~/components/ui/status";
-import { useMe } from "~/lib/auth";
+import { useHealth, useMe } from "~/lib/auth";
 import { failureData, toApiFailure } from "~/lib/errors";
 import { formatClockTime } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
@@ -19,8 +18,11 @@ const ERROR = "text-[15px] font-medium text-(--app-wine)";
 export function AccountPass({ children }: { children: ReactNode }) {
   const me = useMe();
   const wallet = useQuery(walletQuery);
+  const health = useHealth();
   const data = wallet.data;
   const ready = data && !wallet.isError && me.data?.balanceReady;
+  const loading = wallet.isPending || wallet.isFetching || me.isFetching;
+  const testMode = ready ? data.testMode : health.data?.chainId !== 8453;
   async function retry() {
     if (!me.data?.balanceReady) await me.refetch();
     await wallet.refetch();
@@ -28,33 +30,24 @@ export function AccountPass({ children }: { children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2 md:gap-3">
       <div className="overflow-hidden rounded-[21px] md:rounded-3xl">
-        {ready ? (
-          <Balance data={data} />
+        {ready || loading ? (
+          <Balance data={ready ? data : undefined} testMode={testMode} />
         ) : (
           <div className="bg-pv-white border-pv-line flex flex-col items-start gap-[15px] rounded-t-[21px] border px-4 py-[21px] md:rounded-t-3xl md:px-[25px] md:py-[34px]">
-            {wallet.isPending || wallet.isFetching || me.isFetching ? (
-              <>
-                <h2 className={SUBTITLE}>Loading your balance…</h2>
-                <Skeleton className="h-9 w-40" />
-              </>
-            ) : (
-              <>
-                <h2 className={SUBTITLE}>We couldn’t load your balance.</h2>
-                <Button
-                  variant="secondary"
-                  icon={<RotateCcw aria-hidden className="size-[18px]" />}
-                  onClick={() => void retry()}
-                >
-                  Retry
-                </Button>
-              </>
-            )}
+            <h2 className={SUBTITLE}>We couldn’t load your balance.</h2>
+            <Button
+              variant="secondary"
+              icon={<RotateCcw aria-hidden className="size-[18px]" />}
+              onClick={() => void retry()}
+            >
+              Retry
+            </Button>
           </div>
         )}
         {children}
       </div>
-      {ready ? (
-        data.testMode ? (
+      {ready || loading ? (
+        testMode ? (
           <p className="text-pv-muted text-sm md:text-[15px]">Demo funds have no cash value.</p>
         ) : (
           <p className={NOTE}>Use your balance to buy tickets. It includes payouts and refunds.</p>
@@ -64,15 +57,15 @@ export function AccountPass({ children }: { children: ReactNode }) {
   );
 }
 
-function Balance({ data }: { data: WalletViewT }) {
-  const amount = formatDollars(data.balanceCents);
-  const faucet = data.testMode ? data.faucet : null;
+function Balance({ data, testMode }: { data: WalletViewT | undefined; testMode: boolean }) {
+  const amount = data ? formatDollars(data.balanceCents) : "";
+  const faucet = testMode ? data?.faucet : null;
   return (
     <>
       <div
         className={cn(
           "@container relative isolate flex flex-col justify-center gap-1.5 overflow-hidden bg-(--app-peacock) px-5 py-5 text-(--app-cream) md:min-h-[188px] md:px-[26px]",
-          faucet ? "min-h-[104px]" : "min-h-[130px]",
+          testMode ? "min-h-[115px]" : "min-h-[130px]",
         )}
       >
         <TicketPrint
@@ -80,25 +73,36 @@ function Balance({ data }: { data: WalletViewT }) {
           variant="sun"
           className={cn(
             "absolute -end-6 -bottom-[15px] -z-10 md:-end-[27px] md:size-[217px]",
-            faucet ? "size-[min(133px,38vw)]" : "size-[min(159px,38vw)]",
+            testMode ? "size-[min(133px,38vw)]" : "size-[min(159px,38vw)]",
             amount.length > 10 && "opacity-25",
           )}
         />
         <h2 className="font-[620] md:text-[19px]">
-          {data.testMode ? "Demo balance" : "PassVouch balance"}
+          {testMode ? "Demo balance" : "PassVouch balance"}
         </h2>
         <p
           className={cn(
-            "leading-[1.05] font-[690] tracking-[-0.024em]",
+            "font-[690] tracking-[-0.024em]",
             amount.length > 7
               ? "text-[clamp(22px,8cqw,42px)]"
               : "text-[min(42px,12cqw)] md:text-[min(56px,12cqw)]",
+            "leading-[1.05]",
           )}
         >
-          {amount}
+          {data ? (
+            amount
+          ) : (
+            <span className="block h-[1.05em] w-[3em] rounded-lg bg-current/20">
+              <span className="sr-only">Loading your balance</span>
+            </span>
+          )}
         </p>
       </div>
-      {faucet ? <Funding balance={data.balanceCents} faucet={faucet} /> : null}
+      {data && faucet ? (
+        <Funding balance={data.balanceCents} faucet={faucet} />
+      ) : !data && testMode ? (
+        <div aria-hidden className="h-12 bg-(--app-pistachio)" />
+      ) : null}
     </>
   );
 }
@@ -129,6 +133,7 @@ export function Funding({
   return (
     <>
       <Button
+        attached
         type="button"
         busy={claim.isPending}
         disabled={full || waiting}

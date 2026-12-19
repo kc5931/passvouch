@@ -26,7 +26,13 @@ export function ListingStep({
   children: ReactNode;
 }) {
   return (
-    <div className="relative isolate">
+    <div
+      className={cn(
+        "relative isolate",
+        step === 2 &&
+          "motion-safe:transition-[opacity,translate] motion-safe:duration-150 motion-safe:ease-pv-out motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0",
+      )}
+    >
       <div
         aria-hidden
         className="absolute inset-x-0 top-0 -z-10 hidden h-[141px] bg-(--wallet-backdrop) md:block"

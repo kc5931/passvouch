@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { SellerListedPanel } from "~/components/deal/outcomes";
+import { DealDialog } from "~/components/deal/tracker-layout";
 import { useDealActions } from "~/components/deal/use-deal-actions";
 import { SwapsContent } from "~/components/ticket/swaps-content";
 import { dealQuery } from "~/lib/queries";
@@ -14,7 +15,9 @@ export function ShareState({ deal: initial, shareUrl }: { deal: DealViewT; share
   return (
     <>
       <SwapsContent />
-      <SellerListedPanel deal={data} actions={actions} shareUrl={shareUrl} />
+      <DealDialog>
+        <SellerListedPanel deal={data} actions={actions} shareUrl={shareUrl} />
+      </DealDialog>
     </>
   );
 }

@@ -47,7 +47,7 @@ export function SortSelect<T extends string>({
       </Select.Trigger>
       <Select.Portal>
         <Select.Positioner align="end" alignItemWithTrigger={false} className="z-50" sideOffset={8}>
-          <Select.Popup className="border-pv-line bg-pv-white text-pv-ink ease-pv-out min-w-[220px] origin-[var(--transform-origin)] rounded-[18px] border p-2 shadow-xl transition-[transform,opacity] duration-[120ms] data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[starting-style]:duration-[180ms] motion-reduce:transition-none">
+          <Select.Popup className="border-pv-line bg-pv-white text-pv-ink ease-pv-out min-w-[220px] origin-[var(--transform-origin)] rounded-[18px] border p-2 shadow-xl transition-[scale,opacity] duration-150 data-[ending-style]:opacity-0 data-[ending-style]:duration-100 data-[starting-style]:opacity-0 motion-safe:data-[ending-style]:scale-95 motion-safe:data-[starting-style]:scale-95 motion-reduce:transition-none starting:opacity-0 motion-safe:starting:scale-95">
             <Select.List>
               {options.map((option) => (
                 <Select.Item
