@@ -1,22 +1,16 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Info, Search, X } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useEffect, useRef, useState } from "react";
 
-import { Board, BuyerGuide, SellInvite } from "~/components/layout/board";
-import { EmptyNotice } from "~/components/layout/page";
-import { ListingCard } from "~/components/ticket/cards";
-import { Button, buttonStyles } from "~/components/ui/button";
+import { HelpButton } from "~/components/home/help";
+import { BrowseResults } from "~/components/ticket/browse-results";
 import { PillGroup } from "~/components/ui/pills";
 import { SortSelect } from "~/components/ui/select";
-import { InlineError, LiveStatus, Skeleton } from "~/components/ui/status";
 import { useDemoMode } from "~/lib/auth";
-import { pluralize } from "~/lib/format";
 import { isBrowser, publicDealsQuery } from "~/lib/queries";
-import type { PublicListInput } from "~/lib/queries";
-import type { DealSummaryT } from "~/shared/schemas";
+import { cn } from "~/lib/utils";
 
 const PROVIDERS = ["all", "ticketmaster", "axs", "demo"] as const;
 const SORTS = ["newest", "price_asc", "price_desc"] as const;
@@ -47,7 +41,7 @@ export const Route = createFileRoute("/browse")({
     ...(typeof search.provider === "string" && { provider: search.provider }),
     ...(typeof search.sort === "string" && { sort: search.sort }),
   }),
-  head: () => ({ meta: [{ title: "Open Swaps | PassVouch" }] }),
+  head: () => ({ meta: [{ title: "Browse | PassVouch" }] }),
   loader: ({ context }) => {
     if (isBrowser)
       void context.queryClient.prefetchQuery(
@@ -65,17 +59,7 @@ function BrowsePage() {
   });
   const query = params.q.trim().slice(0, MAX_QUERY);
   const provider = params.provider === "demo" && !demo ? "all" : params.provider;
-  const input: PublicListInput = {
-    query: query || undefined,
-    provider,
-    sort: params.sort,
-    limit: 24,
-  };
-  const feed = useQuery(publicDealsQuery(input));
   const searchRef = useRef<HTMLInputElement>(null);
-  const filtered = query !== "" || provider !== "all";
-  const items = (feed.data?.items ?? []).filter((deal) => deal.isPublic && deal.status === "open");
-
   useHotkey("/", () => searchRef.current?.focus());
 
   function clearFilters() {
@@ -91,54 +75,61 @@ function BrowsePage() {
   ] as const;
 
   return (
-    <Board
-      title="Open Swaps"
-      description="Verified single-seat listings with zero buyer fees"
-      rail={
-        <>
-          <BuyerGuide />
-          <SellInvite />
-        </>
-      }
-    >
-      <SearchField
-        inputRef={searchRef}
-        onCommit={(value) => void setParams({ q: value || null })}
-        value={params.q}
+    <div className="relative isolate">
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 -z-10 hidden h-[139px] bg-(--wallet-backdrop) md:block"
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PillGroup
-          variant="segmented"
-          label="Provider"
-          onValueChange={(next) =>
-            void setParams({ provider: next === "all" ? null : toProvider(next) })
-          }
-          options={providerOptions}
-          value={provider}
-        />
-        <SortSelect
-          label="Sort"
-          onValueChange={(next) => void setParams({ sort: next === "newest" ? null : next })}
-          options={SORT_OPTIONS}
-          value={params.sort}
+      <div className="@container mx-auto max-w-[1108px] px-[18px] pt-[9px] pb-7 md:pt-[30px]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-[11px] md:grid-cols-[minmax(0,1fr)_min(36%,366px)_auto] md:gap-x-4 md:gap-y-[23px]">
+          <h1 className="text-[32px] leading-[40px] font-bold tracking-[-0.045em] md:text-[42px] md:leading-[52px] md:text-(--wallet-nav)">
+            Browse
+          </h1>
+          <HelpButton
+            topic="how"
+            className="pv-hit relative hidden items-center gap-2 font-semibold text-(--wallet-nav) hover:underline md:col-span-2 md:flex md:justify-self-end"
+          >
+            <Info aria-hidden className="size-[18px]" />
+            How buying works
+          </HelpButton>
+          <SearchField
+            inputRef={searchRef}
+            value={params.q}
+            onCommit={(value) => void setParams({ q: value || null })}
+          />
+          <PillGroup
+            label="Provider"
+            variant="segmented"
+            className={cn(
+              "col-span-full md:col-span-1 md:min-h-[52px] md:p-[5px]",
+              !demo && "[&>[role=radio]]:flex-1 [&>[role=radio]:nth-of-type(2)]:flex-[2.6]",
+            )}
+            options={providerOptions}
+            value={provider}
+            onValueChange={(next) =>
+              void setParams({ provider: next === "all" ? null : toProvider(next) })
+            }
+          />
+          <SortSelect
+            label="Sort"
+            onValueChange={(next) => void setParams({ sort: next === "newest" ? null : next })}
+            options={SORT_OPTIONS}
+            value={params.sort}
+            className="col-start-2 row-start-1 justify-self-end md:col-start-3 md:row-start-2 md:min-h-[52px] md:gap-2.5 md:rounded-xl md:px-[19px] md:text-base"
+          />
+        </div>
+        <BrowseResults
+          demo={demo}
+          provider={provider}
+          sort={params.sort}
+          query={query}
+          onClear={clearFilters}
+          onBroaden={() => void setParams({ provider: null })}
         />
       </div>
-      <LiveStatus>
-        {feed.isSuccess && !feed.isPlaceholderData ? pluralize(items.length, "open swap") : ""}
-      </LiveStatus>
-      <Results
-        failed={feed.isError && !feed.data}
-        filtered={filtered}
-        items={items}
-        loading={feed.isPending}
-        onClear={clearFilters}
-        onRetry={() => void feed.refetch()}
-        refreshing={feed.isFetching}
-      />
-    </Board>
+    </div>
   );
 }
-
 function SearchField({
   value,
   onCommit,
@@ -150,13 +141,11 @@ function SearchField({
 }) {
   const [draft, setDraft] = useState(value);
   const lastCommitted = useRef(value);
-
   useEffect(() => {
     if (value === lastCommitted.current) return;
     lastCommitted.current = value;
     setDraft(value);
   }, [value]);
-
   useEffect(() => {
     if (draft === lastCommitted.current) return undefined;
     const timer = setTimeout(() => {
@@ -165,97 +154,53 @@ function SearchField({
     }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [draft, onCommit]);
-
   return (
-    <div className="relative flex items-center">
-      <Search aria-hidden className="text-pv-muted pointer-events-none absolute start-5 size-5" />
+    <div className="@container/find relative col-span-full mt-[3px] flex items-center md:col-span-1 md:mt-0">
+      <Search
+        aria-hidden
+        className="text-pv-muted pointer-events-none absolute start-4 size-[19px]"
+      />
       <input
         ref={inputRef}
-        aria-label="Search by event or venue"
+        aria-label="Search events, venues or sections"
+        aria-keyshortcuts="/"
         autoComplete="off"
-        className="pv-focus rounded-pv-control border-pv-edge bg-pv-white text-pv-ink placeholder:text-pv-muted h-[54px] w-full border-[1.5px] ps-13 pe-14 text-[16px] font-medium tracking-[-0.02em] outline-none"
+        className="pv-focus border-pv-line bg-pv-white text-pv-ink placeholder:text-pv-muted h-[50px] w-full rounded-[14px] border ps-[45px] pe-3 text-[16px] tracking-[-0.02em] shadow-[0_2px_6px_#0000000a] outline-none not-placeholder-shown:pe-12 not-placeholder-shown:font-semibold placeholder:font-medium md:h-[52px] @max-[305px]/find:placeholder:text-transparent md:@min-[355px]/find:pe-12 [&::-webkit-search-cancel-button]:hidden"
         enterKeyHint="search"
         maxLength={MAX_QUERY}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder="Search events or venues"
+        placeholder="Search events, venues or sections"
         type="search"
         value={draft}
       />
+      {!draft ? (
+        <span
+          aria-hidden
+          className="text-pv-muted pointer-events-none absolute start-[45px] text-base font-medium @min-[305px]/find:hidden"
+        >
+          Event, venue or section
+        </span>
+      ) : null}
       {draft ? (
         <button
           aria-label="Clear search"
-          className="pv-focus pv-hit rounded-pv-control text-pv-muted hover:text-pv-ink absolute end-2 grid size-9 place-items-center"
+          className="pv-focus pv-press pv-hit absolute end-[7px] grid size-9 place-items-center rounded-lg hover:bg-(--app-soft)"
           onClick={() => {
             setDraft("");
             inputRef.current?.focus();
           }}
           type="button"
         >
-          <X aria-hidden className="size-4" />
+          <X aria-hidden className="size-[17px]" />
         </button>
-      ) : null}
+      ) : (
+        <kbd
+          aria-hidden
+          className="border-pv-line text-pv-muted pointer-events-none absolute end-4 hidden rounded-md border px-2 font-sans text-sm md:@min-[355px]/find:block"
+        >
+          /
+        </kbd>
+      )}
     </div>
-  );
-}
-
-interface ResultsProps {
-  items: DealSummaryT[];
-  loading: boolean;
-  failed: boolean;
-  filtered: boolean;
-  refreshing: boolean;
-  onClear: () => void;
-  onRetry: () => void;
-}
-
-function Results({ items, loading, failed, filtered, refreshing, onClear, onRetry }: ResultsProps) {
-  if (loading)
-    return (
-      <div aria-busy className="grid gap-5">
-        {[0, 1, 2].map((slot) => (
-          <Skeleton key={slot} className="rounded-pv-pass h-28" />
-        ))}
-      </div>
-    );
-  if (failed)
-    return (
-      <InlineError
-        message="We couldn't load open swaps. Your filters are saved."
-        onRetry={onRetry}
-      />
-    );
-  if (items.length === 0 && filtered)
-    return (
-      <EmptyNotice
-        action={
-          <Button onClick={onClear} variant="secondary">
-            Clear filters
-          </Button>
-        }
-        body="Try a different event, venue or provider."
-        title="No swaps match"
-      />
-    );
-  if (items.length === 0)
-    return (
-      <EmptyNotice
-        action={
-          <Link className={buttonStyles("primary")} to="/create">
-            Sell a ticket
-          </Link>
-        }
-        body="Listings that sellers choose to share appear here."
-        title="No open swaps yet"
-      />
-    );
-  return (
-    <ul
-      aria-busy={refreshing || undefined}
-      className="transition-opacity duration-150 aria-busy:opacity-70 motion-reduce:transition-none"
-    >
-      {items.map((deal) => (
-        <ListingCard deal={deal} featured={items.length === 1} key={deal.id} />
-      ))}
-    </ul>
   );
 }

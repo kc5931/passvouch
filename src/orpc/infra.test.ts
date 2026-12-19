@@ -186,6 +186,7 @@ describe("config", () => {
     const config = getConfig({ DB: createTestDb().d1 });
     expect(config).toMatchObject({
       chain: "simulator",
+      publicAppUrl: "https://passvouch.localhost",
       chainId: 31337,
       timerProfile: "demo",
       demo: true,

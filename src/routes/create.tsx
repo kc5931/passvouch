@@ -12,7 +12,7 @@ export const Route = createFileRoute("/create")({
 function CreatePage() {
   const viewerId = useViewerId();
   return (
-    <RequireSession reason="Sign in to list a ticket.">
+    <RequireSession reason="Sign in to verify your purchase receipt and choose the seat you want to sell.">
       <ListingFlow key={viewerId} />
     </RequireSession>
   );

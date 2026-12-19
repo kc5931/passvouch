@@ -17,7 +17,7 @@ function NotFound() {
       <EmptyNotice
         action={
           <Link className={buttonStyles("primary")} to="/browse">
-            Browse open swaps
+            Browse tickets
           </Link>
         }
         body="That page doesn't exist or has moved."
@@ -37,7 +37,7 @@ function RouteError() {
           </Link>
         }
         body="Something went wrong loading this page. Try again in a moment."
-        title="We hit a snag"
+        title="This page couldn’t load"
       />
     </Page>
   );

@@ -1,59 +1,95 @@
-import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, FileUp, FlaskConical, Mail } from "lucide-react";
+import { ChevronRight, Mail, Ticket, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import type { DragEvent } from "react";
 import type { z } from "zod";
 
+import { FileHelp, GmailPicker, SampleReceipt } from "~/components/email/email-choices";
+import { ReceiptCard, ReceiptError } from "~/components/email/receipt-card";
 import { Button } from "~/components/ui/button";
-import { Modal } from "~/components/ui/dialog";
-import { InlineError, Skeleton } from "~/components/ui/status";
-import { useDemoMode, useMe } from "~/lib/auth";
+import { InlineError } from "~/components/ui/status";
+import { useDemoMode, useDemoViewer, useMe } from "~/lib/auth";
 import { errorMessage } from "~/lib/errors";
-import { formatDeadline, ticketProvider } from "~/lib/format";
+import type { ApiFailure } from "~/lib/errors";
 import { api } from "~/lib/queries";
-import { currentMs } from "~/lib/use-countdown";
 import { cn } from "~/lib/utils";
 import { MAX_EML_BYTES } from "~/shared/schemas";
 import type { EmailInput, EmailKind } from "~/shared/schemas";
 
 export type EmailPick = z.infer<typeof EmailInput>;
-type Kind = z.infer<typeof EmailKind>;
 
 interface EmailSourceProps {
-  kind: Kind;
+  kind: z.infer<typeof EmailKind>;
   dealId?: string;
   busy: boolean;
   onSelect: (email: EmailPick) => void;
   title: string;
   hint: string;
-  /** Sample wording, for example `Try demo receipt`. Shown only when demo access is on. */
   demoLabel: string;
   demoVariant?: "match" | "wrong_seat";
   error?: string | null;
+  receiptFailure?: ApiFailure | null;
+  clearFailure?: () => void;
 }
 
-/**
- * Original `.eml` file (picked or dropped), Gmail when connected, or a demo sample. Never reads or
- * stores the content.
- */
-export function EmailSource({
+const UPLOAD = <Upload aria-hidden className="size-[18px]" />;
+const TICKET = <Ticket aria-hidden className="size-[19px]" />;
+const MAIL = <Mail aria-hidden className="size-[19px]" />;
+
+function useEmailPicker({
   kind,
   dealId,
   busy,
   onSelect,
-  title,
-  hint,
-  demoLabel,
   demoVariant = "match",
   error,
+  clearFailure,
 }: EmailSourceProps) {
   const demo = useDemoMode();
+  const shared = useDemoViewer();
   const { data: me } = useMe();
+  const gmail = !shared && !!me?.gmailConnected;
+  const receipt = kind === "listing_receipt";
   const [localError, setLocalError] = useState<string | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
-  const [gmailOpen, setGmailOpen] = useState(false);
+  const [dialog, setDialog] = useState<"sample" | "gmail" | "help" | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const pending = busy || demoBusy;
+  const shown = localError ?? error;
 
+  function close() {
+    clearFailure?.();
+    setDialog(null);
+  }
+  function chooseFile() {
+    close();
+    input.current?.click();
+  }
+  function openGmail() {
+    clearFailure?.();
+    setDialog("gmail");
+  }
+  function pick(file?: File) {
+    if (!file || pending || shared) return;
+    if (!file.size || file.size > MAX_EML_BYTES) {
+      setLocalError("Choose the original .eml file, up to 2 MB.");
+      return;
+    }
+    setLocalError(null);
+    onSelect({ source: "eml", file });
+  }
+  function drop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDragging(false);
+    if (pending || shared) return;
+    if (event.dataTransfer.files.length !== 1) {
+      setLocalError("Choose one original email file.");
+      return;
+    }
+    pick(event.dataTransfer.files[0]);
+  }
   async function chooseSample() {
+    close();
     setDemoBusy(true);
     setLocalError(null);
     try {
@@ -69,219 +105,189 @@ export function EmailSource({
       setDemoBusy(false);
     }
   }
-
-  const shown = localError ?? error ?? null;
-  return (
-    <div className="flex flex-col gap-3">
-      <EmailFile
-        kind={kind}
-        title={title}
-        busy={busy || demoBusy}
-        hint={hint}
-        onSelect={onSelect}
-        setLocalError={setLocalError}
-      />{" "}
-      <div className="flex flex-col gap-3">
-        {me?.gmailConnected ? (
-          <>
-            <div className="text-pv-muted text-pv-note flex items-center gap-4">
-              <span className="bg-pv-line h-px flex-1" />
-              or
-              <span className="bg-pv-line h-px flex-1" />
-            </div>
-            <Button
-              disabled={busy || demoBusy}
-              icon={<Mail aria-hidden className="size-4" />}
-              onClick={() => setGmailOpen(true)}
-              variant="secondary"
-              type="button"
-            >
-              Choose from Gmail
-            </Button>
-          </>
-        ) : null}
-        {demo ? (
-          <Button
-            busy={demoBusy}
-            disabled={busy || demoBusy}
-            icon={<FlaskConical aria-hidden className="size-4" />}
-            onClick={() => void chooseSample()}
-            variant="secondary"
-            type="button"
-          >
-            {demoLabel}
-          </Button>
-        ) : null}
-      </div>
-      {shown ? <InlineError message={shown} /> : null}
-      {gmailOpen ? (
-        <GmailPicker
-          dealId={dealId}
-          kind={kind}
-          onClose={() => setGmailOpen(false)}
-          onPick={(messageId) => {
-            setGmailOpen(false);
-            setLocalError(null);
-            onSelect({ source: "gmail", messageId });
-          }}
-        />
-      ) : null}
-    </div>
-  );
+  return {
+    gmail,
+    shared,
+    demo,
+    receipt,
+    demoBusy,
+    dialog,
+    setDialog,
+    dragging,
+    setDragging,
+    drop,
+    pending,
+    shown,
+    chooseFile,
+    chooseSample,
+    pick,
+    openGmail,
+    close,
+    input,
+    setLocalError,
+  };
 }
-
-function GmailPicker({
-  kind,
-  dealId,
-  onPick,
-  onClose,
-}: {
-  kind: Kind;
-  dealId?: string;
-  onPick: (messageId: string) => void;
-  onClose: () => void;
-}) {
-  const candidates = useQuery({
-    queryKey: ["gmail-candidates", kind, dealId ?? null],
-    queryFn: ({ signal }) =>
-      api().email.listGmailCandidates({ kind, ...(dealId ? { dealId } : {}) }, { signal }),
-    gcTime: 0,
-    retry: false,
-  });
-  return (
-    <Modal
-      description="Choose the original email from Ticketmaster or AXS."
-      onOpenChange={(open) => (open ? null : onClose())}
-      open
-      title="Your emails"
+type Picker = ReturnType<typeof useEmailPicker>;
+function EmailFileInput({ picker }: { picker: Picker }) {
+  const { receipt, gmail, pending, setDialog, input, pick } = picker;
+  const help = (
+    <Button
+      disabled={pending}
+      variant="link"
+      className={cn(
+        "justify-between px-0 text-[15px]",
+        receipt ? "rounded-none border-b border-pv-line" : "justify-start text-pv-action",
+      )}
+      onClick={() => setDialog("help")}
     >
-      {candidates.isPending ? <Skeleton className="h-24 w-full" /> : null}
-      {candidates.isError ? (
-        <InlineError
-          message={errorMessage(candidates.error)}
-          onRetry={() => void candidates.refetch()}
-        />
-      ) : null}
-      {candidates.data && candidates.data.items.length === 0 ? (
-        <p className="text-pv-note text-pv-muted">
-          We couldn't find a matching email. Upload the original file instead.
-        </p>
-      ) : null}
-      <ul className="flex flex-col">
-        {candidates.data?.items.map((item) => (
-          <li key={item.messageId} className="border-pv-line border-b last:border-b-0">
-            <button
-              className="pv-focus flex min-h-14 w-full flex-col items-start gap-1 py-3 text-start"
-              onClick={() => onPick(item.messageId)}
-              type="button"
-            >
-              <span className="text-pv-note font-bold [overflow-wrap:anywhere]">
-                {item.subject}
-              </span>
-              <span className="text-pv-small text-pv-muted">
-                {item.fromName}, {ticketProvider(item.provider)}
-              </span>
-              <time dateTime={item.receivedAt} className="text-pv-small text-pv-muted">
-                {formatDeadline(item.receivedAt, currentMs())}
-              </time>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Modal>
+      {!receipt ? <ChevronRight aria-hidden className="size-[17px]" /> : null}
+      How to save an .eml file
+      {receipt ? <ChevronRight aria-hidden className="size-[16px]" /> : null}
+    </Button>
   );
-}
-
-function EmailFile({
-  kind,
-  busy,
-  title,
-  hint,
-  onSelect,
-  setLocalError,
-}: Pick<EmailSourceProps, "kind" | "busy" | "title" | "hint" | "onSelect"> & {
-  setLocalError: (message: string | null) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
-
-  function pick(file: File | undefined) {
-    if (!file) return;
-    if (file.size === 0 || file.size > MAX_EML_BYTES) {
-      setLocalError("We couldn't read that email file. Choose the original file from your inbox.");
-      return;
-    }
-    setLocalError(null);
-    onSelect({ source: "eml", file });
-  }
-
-  function drop(event: DragEvent<HTMLElement>) {
-    event.preventDefault();
-    setDragging(false);
-    if (busy) return;
-    if (event.dataTransfer.files.length !== 1) {
-      setLocalError("Choose one original email file.");
-      return;
-    }
-    pick(event.dataTransfer.files[0]);
-  }
-
   return (
     <>
-      {" "}
-      <button
-        aria-describedby="email-source-hint"
-        className={cn(
-          "pv-focus flex min-h-[148px] w-full flex-col items-center justify-center gap-2 rounded-pv-control border-[1.5px] border-dashed border-pv-edge bg-pv-paper px-6 py-6 text-center transition-colors duration-150 hover:bg-pv-peach/40 motion-reduce:transition-none disabled:opacity-60",
-          dragging && "border-pv-action bg-pv-peach/60",
-        )}
-        disabled={busy}
-        onClick={() => inputRef.current?.click()}
-        onDragLeave={() => setDragging(false)}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDrop={drop}
-        type="button"
-      >
-        <FileUp aria-hidden className="text-pv-action size-7" />
-        <span className="text-pv-body font-bold tracking-[-0.02em]">{title}</span>
-        <span className="text-pv-note text-pv-muted" id="email-source-hint">
-          {hint}
-        </span>
-        {kind === "listing_receipt" ? (
-          <span className="rounded-pv-control bg-pv-white border-pv-edge text-pv-note border px-5 py-3 font-semibold">
-            Choose a file
-          </span>
+      <div className="flex flex-col">
+        {receipt ? (
+          <p
+            className={cn(
+              "text-pv-muted text-[15px] leading-[1.4] md:text-base",
+              gmail && "md:hidden",
+            )}
+          >
+            {!gmail ? (
+              <span className="hidden md:inline">Drop the original .eml file here</span>
+            ) : null}
+            <span className="md:hidden">Original .eml file</span>, up to 2 MB. Screenshots and
+            forwarded emails won’t work.
+          </p>
         ) : null}
-      </button>
-      <details className="group text-pv-note text-pv-muted">
-        <summary className="pv-focus flex cursor-pointer list-none items-center gap-1.5 py-3 font-semibold [&::-webkit-details-marker]:hidden">
-          <ChevronRight
-            aria-hidden
-            className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
-          />
-          How to download an .eml file
-        </summary>
-        <p className="ps-5.5">
-          Open the original message on a computer. In Gmail, choose More, then Download message. In
-          Apple Mail, choose File, Save As, then Raw Message Source. Forwarded emails and
-          screenshots won't work.
-        </p>
-      </details>
+        {help}
+      </div>
       <input
-        ref={inputRef}
+        ref={input}
+        className="hidden"
+        type="file"
         accept=".eml,message/rfc822"
-        aria-hidden
-        className="sr-only"
         onChange={(event) => {
           pick(event.target.files?.[0]);
           event.target.value = "";
         }}
-        tabIndex={-1}
-        type="file"
       />
+    </>
+  );
+}
+export function EmailSource(props: EmailSourceProps) {
+  const picker = useEmailPicker(props);
+  const { title, hint, busy, demoLabel } = props;
+  const {
+    gmail,
+    shared,
+    demo,
+    receipt,
+    demoBusy,
+    setDialog,
+    dragging,
+    setDragging,
+    drop,
+    pending,
+    shown,
+    chooseFile,
+    chooseSample,
+    openGmail,
+  } = picker;
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-3 rounded-[21px]",
+        dragging && "outline-2 outline-offset-4 outline-pv-action",
+      )}
+      onDragLeave={() => setDragging(false)}
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!pending && !shared) setDragging(true);
+      }}
+      onDrop={drop}
+    >
+      {receipt ? (
+        <ReceiptCard
+          busy={pending}
+          shared={shared}
+          gmail={gmail}
+          demo={demo}
+          chooseFile={chooseFile}
+          onClick={shared ? () => setDialog("sample") : gmail ? openGmail : chooseFile}
+        />
+      ) : !shared ? (
+        <>
+          <Button
+            variant="secondary"
+            disabled={pending}
+            icon={UPLOAD}
+            className="border-pv-action text-pv-action min-h-[99px] flex-col gap-1.5 border-[1.5px] border-dashed px-3 py-3"
+            onClick={chooseFile}
+          >
+            {title}
+            <span className="text-pv-muted text-[15px] font-normal tracking-normal">{hint}</span>
+          </Button>
+          {gmail ? (
+            <Button variant="secondary" disabled={pending} onClick={openGmail}>
+              Choose from Gmail {MAIL}
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+      {shown ? <InlineError message={shown} /> : null}
+      {!shared ? <EmailFileInput picker={picker} /> : null}
+      {demo && (!shared || !receipt) ? (
+        <Button
+          variant={shared ? "primary" : "secondary"}
+          busy={demoBusy || (shared && busy)}
+          disabled={pending}
+          icon={TICKET}
+          onClick={receipt ? () => setDialog("sample") : () => void chooseSample()}
+        >
+          {shared && busy ? title : demoLabel}
+        </Button>
+      ) : null}
+      <EmailDialogs props={props} picker={picker} />
+    </div>
+  );
+}
+function EmailDialogs({ props, picker }: { props: EmailSourceProps; picker: Picker }) {
+  const { kind, dealId, onSelect, receiptFailure } = props;
+  const { dialog, gmail, close, chooseFile, shared } = picker;
+  return (
+    <>
+      {dialog === "gmail" && gmail ? (
+        <GmailPicker
+          kind={kind}
+          dealId={dealId}
+          chooseFile={chooseFile}
+          onClose={close}
+          showHelp={() => picker.setDialog("help")}
+          onPick={(messageId) => {
+            close();
+            picker.setLocalError(null);
+            onSelect({ source: "gmail", messageId });
+          }}
+        />
+      ) : null}
+      {dialog === "help" && !shared ? (
+        <FileHelp onClose={close} chooseFile={chooseFile} receipt={picker.receipt} />
+      ) : null}
+      {dialog === "sample" && picker.demo ? (
+        <SampleReceipt onClose={close} onSample={() => void picker.chooseSample()} />
+      ) : null}
+      {receiptFailure ? (
+        <ReceiptError
+          failure={receiptFailure}
+          onClose={close}
+          shared={shared}
+          openGmail={gmail ? picker.openGmail : undefined}
+          chooseFile={chooseFile}
+        />
+      ) : null}
     </>
   );
 }

@@ -2,78 +2,146 @@ import { Field } from "@base-ui/react/field";
 import { Input } from "@base-ui/react/input";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import { Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { Check, ShieldCheck, Ticket } from "lucide-react";
+import type { z } from "zod";
 
-import { PillGroup } from "~/components/ui/pills";
-import { InlineError } from "~/components/ui/status";
+import { stripColors } from "~/components/ticket/cards";
+import { TicketPrint, ticketPalette } from "~/components/ticket/print";
+import { Button } from "~/components/ui/button";
+import { formatEventDate, formatSeatLine, PROVIDER_LABEL } from "~/lib/format";
 import { formatDollars, parsePriceInput, PRICE_RANGE_COPY } from "~/lib/money";
 import { cn } from "~/lib/utils";
-import {
-  DEMO_TRANSFER_WINDOW_SECONDS,
-  TRANSFER_WINDOW_PRESETS,
-  priceBreakdown,
-} from "~/shared/deal-status";
+import { priceBreakdown } from "~/shared/deal-status";
+import type { procedureSchemas } from "~/shared/schemas";
 
-export interface SeatChoice {
-  index: number;
-  section: string;
-  row: string;
-  seat: string;
-  alreadyListed: boolean;
-}
+type Verified = z.infer<typeof procedureSchemas.dealsVerifyListingEmail.output>;
 
-/**
- * One selected radio from the returned seats. The returned `index` is the value, never the
- * position.
- */
-export function SeatPicker({
-  seats,
-  value,
-  onChange,
-}: {
-  seats: readonly SeatChoice[];
+interface SeatChoices {
+  seats: Verified["seats"];
   value: number | null;
   onChange: (index: number) => void;
-}) {
+  busy: boolean;
+}
+
+function SeatPicker({ seats, value, onChange, busy }: SeatChoices) {
+  const first = seats[0];
+  if (!first) return null;
+  const sharedRow = seats.every((seat) => seat.section === first.section && seat.row === first.row);
+  const section = `Section ${first.section}, Row ${first.row}`;
+  if (seats.length === 1)
+    return (
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-1.5 font-semibold wrap-anywhere">
+        <span>{section}</span>
+        <span>Seat {first.seat}</span>
+      </div>
+    );
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="text-pv-body font-bold tracking-[-0.02em]">
-        Which seat are you selling?
-      </legend>
+    <>
+      <p className="font-semibold wrap-anywhere">{sharedRow ? section : "Choose a seat"}</p>
       <RadioGroup
-        aria-label="Seat"
-        className="flex flex-col gap-2"
+        aria-label={sharedRow ? `Seat in ${section}` : "Seat to list"}
+        className={cn("grid gap-2", sharedRow && "grid-cols-2")}
         onValueChange={(next) => onChange(Number(next))}
         value={value === null ? "" : String(value)}
+        disabled={busy}
       >
         {seats.map((seat) => (
           <Radio.Root
             key={seat.index}
-            className={cn(
-              "pv-focus pv-press flex min-h-14 items-center justify-between gap-3 rounded-pv-control border-[1.5px] border-pv-edge bg-pv-white px-4 text-start data-[checked]:border-pv-ink data-[checked]:bg-pv-ink data-[checked]:text-pv-paper aria-disabled:opacity-55",
-            )}
             disabled={seat.alreadyListed}
             value={String(seat.index)}
+            className="pv-focus pv-press flex min-h-11 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-[11px] border border-current/25 px-2 py-2 text-center font-semibold aria-disabled:cursor-not-allowed aria-disabled:opacity-65 data-checked:border-current data-checked:bg-white data-checked:shadow-[inset_0_0_0_0.5px_currentColor] md:min-h-[51px]"
           >
-            <span className="text-pv-note font-bold [overflow-wrap:anywhere]">
-              Section {seat.section}, Row {seat.row}, Seat {seat.seat}
+            {!seat.alreadyListed ? (
+              <span className="grid size-[19px] shrink-0 place-items-center rounded-full border border-current">
+                <Radio.Indicator className="grid size-full place-items-center rounded-full bg-current">
+                  <Check aria-hidden className="size-3.5 text-white" />
+                </Radio.Indicator>
+              </span>
+            ) : null}
+            <span className="min-w-0 wrap-anywhere">
+              {sharedRow ? `Seat ${seat.seat}` : formatSeatLine(seat)}
             </span>
-            {seat.alreadyListed ? (
-              <span className="text-pv-small shrink-0 font-semibold">Already listed</span>
-            ) : (
-              <Radio.Indicator className="bg-pv-paper text-pv-ink grid size-5 shrink-0 place-items-center rounded-full">
-                <Check aria-hidden className="size-3.5" />
-              </Radio.Indicator>
-            )}
+            {seat.alreadyListed ? <span className="text-sm">Already listed</span> : null}
           </Radio.Root>
         ))}
       </RadioGroup>
-    </fieldset>
+    </>
   );
 }
 
-/** Validation text for the price field, or `null` while the entry is fine or unfinished. */
+export function SeatTicket({
+  ticket,
+  onReset,
+  ...choices
+}: SeatChoices & { ticket: Verified["ticket"]; onReset: () => void }) {
+  const demo = ticket.provider === "demo";
+  const palette = demo
+    ? { variant: "star" as const, background: "bg-(--app-royal)", foreground: "text-white" }
+    : ticketPalette(ticket.eventName);
+  const Icon = demo ? Ticket : ShieldCheck;
+  return (
+    <div className="flex min-w-0 flex-col gap-3 md:gap-5">
+      <div className="overflow-hidden rounded-[21px] shadow-[0_5px_18px_#1f23300d] md:rounded-[22px]">
+        <div
+          className={cn(
+            "relative flex min-h-[100px] flex-col justify-center gap-1 overflow-hidden py-[13px] ps-[17px] pe-[31%] text-sm font-semibold leading-[1.32] tracking-[-0.012em] wrap-anywhere md:min-h-[158px] md:ps-6 md:text-base",
+            palette.background,
+            palette.foreground,
+          )}
+        >
+          <TicketPrint
+            title={ticket.eventName}
+            variant={palette.variant}
+            className="absolute -end-[6%] top-1/2 aspect-square w-[35%] -translate-y-1/2"
+          />
+          <p className="mb-0.5 md:mb-4">
+            <time dateTime={ticket.eventDate}>
+              {formatEventDate(ticket.eventDate).split(", ").slice(1).join(", ")}
+            </time>{" "}
+            / {PROVIDER_LABEL[ticket.provider]}
+          </p>
+          <h2 className="text-[22px] leading-[1.14] font-bold tracking-[-0.024em] md:text-[30px]">
+            {ticket.eventName}
+          </h2>
+          {ticket.venue ? <p>{ticket.venue}</p> : null}
+        </div>
+        <div
+          className={cn(
+            "flex flex-col gap-2 px-4 py-3 leading-[1.25] tracking-[-0.012em] md:px-6 md:py-[21px] md:text-[17px]",
+            stripColors[palette.variant],
+          )}
+        >
+          <SeatPicker {...choices} />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 text-sm md:text-base">
+        <output
+          className={cn(
+            "flex items-center gap-1.5 font-semibold",
+            demo ? "text-pv-action" : "text-pv-fern",
+          )}
+        >
+          <Icon aria-hidden className="size-4 shrink-0 md:size-[18px]" />
+          {demo ? "Demo uses test money" : "Receipt verified"}
+        </output>
+        <Button
+          type="button"
+          variant="quiet"
+          disabled={choices.busy}
+          onClick={onReset}
+          className="pv-hit text-pv-ink min-h-0 px-0 text-sm font-semibold decoration-current md:text-base"
+        >
+          Change receipt
+        </Button>
+      </div>
+      {choices.value === null ? (
+        <p className="text-pv-muted text-[15px]">Choose the seat you want to list.</p>
+      ) : null}
+    </div>
+  );
+}
+
 export function priceError(raw: string): string | null {
   const parsed = parsePriceInput(raw);
   if (parsed.kind === "invalid")
@@ -81,139 +149,95 @@ export function priceError(raw: string): string | null {
   return null;
 }
 
-/** Decimal-pad entry with an external dollar sign and the live comparison under it. */
 export function PriceField({
   value,
   onChange,
   onBlur,
   error,
+  busy,
 }: {
   value: string;
   onChange: (next: string) => void;
   onBlur: () => void;
   error: string | null;
+  busy: boolean;
 }) {
   const parsed = parsePriceInput(value);
-  const cents = parsed.kind === "ok" ? parsed.cents : null;
-  const money = cents === null ? null : priceBreakdown(cents);
+  const money = parsed.kind === "ok" ? priceBreakdown(parsed.cents) : null;
+  const payout = money ? formatDollars(money.sellerPayoutCents) : null;
   return (
-    <Field.Root className="flex flex-col gap-2" invalid={error ? true : undefined}>
-      <Field.Label className="text-pv-body font-bold tracking-[-0.02em]">Your price</Field.Label>
-      <div className="relative flex items-center">
-        <span
-          aria-hidden
-          className="text-pv-muted pointer-events-none absolute start-5 text-[20px] font-bold"
-        >
-          $
-        </span>
-        <Field.Control
-          render={
-            <Input
-              autoComplete="off"
-              inputMode="decimal"
-              onBlur={onBlur}
-              onChange={(event) => onChange(event.target.value)}
-              placeholder="320"
-              value={value}
+    <Field.Root
+      className="max-md:border-pv-line md:bg-pv-peach @container flex flex-col gap-[11px] max-md:border-b max-md:pb-[15px] md:gap-4 md:rounded-[22px] md:px-6 md:py-[21px]"
+      invalid={!!error}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_44%] gap-3">
+        <div className="flex min-w-0 flex-col gap-[6px]">
+          <Field.Label className="text-base leading-[1.25] font-semibold tracking-[-0.015em] md:text-[17px]">
+            Your price<span className="sr-only"> in US dollars</span>
+          </Field.Label>
+          <div
+            className={cn(
+              "flex min-h-[54px] items-center rounded-xl border bg-pv-white px-3 font-bold tracking-[-0.02em] focus-within:ring-2 focus-within:ring-pv-action md:min-h-[65px]",
+              error ? "border-(--app-wine)" : "border-pv-line",
+              value.length > 6
+                ? "text-[clamp(16px,5.5cqw,26px)]"
+                : "text-[clamp(18px,7.5cqw,32px)]",
+            )}
+          >
+            <span aria-hidden>$</span>
+            <Field.Control
+              render={
+                <Input
+                  autoComplete="off"
+                  inputMode="decimal"
+                  disabled={busy}
+                  onBlur={onBlur}
+                  onChange={(event) => onChange(event.target.value.replace(/^\s*\$/, ""))}
+                  placeholder="0"
+                  value={value}
+                />
+              }
+              className="tracking-inherit placeholder:text-pv-muted min-w-0 flex-1 bg-transparent outline-none"
             />
-          }
-          className="pv-focus pv-tnum rounded-pv-control border-pv-edge bg-pv-white placeholder:text-pv-muted aria-[invalid=true]:border-pv-action h-[58px] w-full border-[1.5px] ps-11 pe-5 text-[22px] font-bold tracking-[-0.03em] outline-none"
-        />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col items-end gap-1 text-end">
+          <p className="text-base leading-[1.25] font-semibold tracking-[-0.015em] md:text-[17px]">
+            You receive
+          </p>
+          {money && payout ? (
+            <>
+              <output
+                aria-label="You receive"
+                className={cn(
+                  "font-bold leading-[1.06] tracking-[-0.024em]",
+                  payout.length > 7
+                    ? "text-[clamp(16px,6.1cqw,30px)]"
+                    : "text-[clamp(20px,7.8cqw,32px)]",
+                )}
+              >
+                {payout}
+              </output>
+              <p className="text-pv-muted text-[14px] leading-[1.3]">
+                After a 1% fee of {formatDollars(money.feeCents)}
+              </p>
+            </>
+          ) : (
+            <p className="text-pv-muted text-sm">Your price less a 1% fee</p>
+          )}
+        </div>
       </div>
-      <Field.Error
-        className="text-pv-note text-pv-action font-semibold"
-        match={error ? true : undefined}
-      >
-        {error}
-      </Field.Error>
-      {money ? (
-        <dl className="text-pv-note flex flex-col gap-1">
-          <div className="text-pv-muted flex justify-between gap-4">
-            <dt>Est. on StubHub</dt>
-            <dd className="pv-tnum m-0 font-bold">
-              {formatDollars(money.priceCents + money.comparisonFeeCents)}
-            </dd>
-          </div>
-          <div className="text-pv-fern flex justify-between gap-4">
-            <dt>Estimated buyer savings</dt>
-            <dd className="pv-tnum m-0 font-bold">~{formatDollars(money.comparisonFeeCents)}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-pv-muted">Seller fee (1%)</dt>
-            <dd className="pv-tnum font-bold">{formatDollars(money.feeCents)}</dd>
-          </div>
-          <div className="border-pv-line text-pv-body flex justify-between gap-4 border-t pt-2 font-bold">
-            <dt>You receive</dt>
-            <dd className="pv-tnum m-0">{formatDollars(money.sellerPayoutCents)}</dd>
-          </div>
-        </dl>
+      {error ? (
+        <Field.Error match className="text-[15px] font-medium text-(--app-wine)">
+          {error}
+        </Field.Error>
       ) : (
-        <p className="text-pv-small text-pv-muted">
-          Buyers pay no fee. You pay 1% when the swap completes.
+        <p className="text-pv-muted text-[14px] leading-[1.4] md:text-base">
+          {money
+            ? `Assuming a 30% fee, the estimated StubHub total is ${formatDollars(money.priceCents + money.comparisonFeeCents)}. Your buyer would save about ${formatDollars(money.comparisonFeeCents)}.`
+            : "Buyers pay no fee. You pay 1% when the swap completes."}
         </p>
       )}
     </Field.Root>
   );
-}
-
-/** Seller transfer-window picker: defaults to 2h for private links and 12h for Open Swaps. */
-export function TransferWindowField({
-  value,
-  demo,
-  isPublic,
-  onChange,
-}: {
-  value: number;
-  demo: boolean;
-  isPublic: boolean;
-  onChange: (seconds: number) => void;
-}) {
-  const options = [
-    ...(demo ? [{ value: String(DEMO_TRANSFER_WINDOW_SECONDS), label: "2m demo" }] : []),
-    ...TRANSFER_WINDOW_PRESETS.map((seconds) => ({
-      value: String(seconds),
-      label: `${seconds / 3600} hr`,
-    })),
-  ];
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-pv-body font-bold tracking-[-0.02em]">Time to send the ticket</p>
-      <PillGroup
-        className="self-start"
-        label="Time to send the ticket"
-        onValueChange={(next) => onChange(Number(next))}
-        options={options}
-        value={String(value)}
-      />
-      <p className="text-pv-small text-pv-muted">
-        {isPublic
-          ? "Open Swaps listings default to 12 hours so you have time to send after someone buys."
-          : "Link-only swaps default to 2 hours for live handoffs. Change it anytime before creating."}
-      </p>
-    </div>
-  );
-}
-
-/** Handles multi-seat selection or the all-seats-already-listed empty state. */
-export function SeatStep({
-  seats,
-  seatIndex,
-  onChange,
-}: {
-  seats: readonly SeatChoice[];
-  seatIndex: number | null;
-  onChange: (index: number) => void;
-}) {
-  const open = seats.filter((seat) => !seat.alreadyListed);
-  if (open.length === 0)
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <InlineError message="Every seat on this receipt is already listed." />
-        <Link className="text-pv-note font-bold underline underline-offset-4" to="/swaps">
-          Go to My Swaps
-        </Link>
-      </div>
-    );
-  if (seats.length === 1) return null;
-  return <SeatPicker onChange={onChange} seats={seats} value={seatIndex} />;
 }

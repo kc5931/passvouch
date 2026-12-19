@@ -3,14 +3,10 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nanoid } from "nanoid";
 
 import { getDb, schema } from "../db";
+import { DEMO_PERSONAS } from "../shared/demo";
 import { ConfigError, getConfig } from "./env";
 import type { PassVouchEnv } from "./env";
-
-export const DEMO_PERSONAS = {
-  seller: { name: "Sam Seller", email: "sam.seller@demo.passvouch.app" },
-  buyer: { name: "Bea Buyer", email: "bea.buyer@demo.passvouch.app" },
-} as const;
-
+export { DEMO_PERSONAS };
 export type DemoPersona = keyof typeof DEMO_PERSONAS;
 
 export function isDemoPersona(value: unknown): value is DemoPersona {

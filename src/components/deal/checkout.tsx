@@ -1,25 +1,37 @@
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { Lock, Mail, Plus } from "lucide-react";
-import { sileo } from "sileo";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { z } from "zod";
 
+import { Balance, Shortfall } from "~/components/deal/checkout-balance";
+import { BuyingTerms } from "~/components/deal/offer-terms";
+import { CompactOffer, OfferTicket } from "~/components/deal/offer-ticket";
 import type { DealActions } from "~/components/deal/use-deal-actions";
-import { Button, buttonStyles } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import { TextField } from "~/components/ui/field";
 import { InlineError } from "~/components/ui/status";
 import { failureData, toApiFailure } from "~/lib/errors";
-import { formatRetryTime, formatSeatLine, ticketProvider } from "~/lib/format";
+import { formatRetryTime, ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
-import { api, keys, walletQuery } from "~/lib/queries";
+import { keys, walletQuery } from "~/lib/queries";
 import type { DealViewT } from "~/shared/schemas";
 
 const Email = z.string().trim().toLowerCase().max(254).email();
 
-function emailError(value: string): string | undefined {
-  if (value.trim() === "") return "Enter the email your ticket account uses.";
+function emailError(value: string) {
+  if (!value.trim()) return "Enter the email your ticket account uses.";
   return Email.safeParse(value).success ? undefined : "Enter a valid email.";
+}
+
+function normalize(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function confirmationError(value: string, first: string) {
+  return (
+    emailError(value) ??
+    (normalize(value) === normalize(first) ? undefined : "Enter the same email in both fields.")
+  );
 }
 
 interface CheckoutProps {
@@ -28,168 +40,150 @@ interface CheckoutProps {
   onBack: () => void;
 }
 
-/**
- * Two matching ticket-account emails, then one pay action. Success is shown only after the server
- * answers.
- */
-function useCheckoutForm(fund: CheckoutProps["fund"]) {
+function useCheckoutForm(fund: CheckoutProps["fund"], canPay: boolean) {
+  const client = useQueryClient();
   return useForm({
     defaultValues: { ticketEmail: "", ticketEmailConfirm: "" },
     onSubmit: ({ value }) => {
-      if (fund.isPending) return;
-      fund.mutate({
-        ticketEmail: value.ticketEmail.trim().toLowerCase(),
-        ticketEmailConfirm: value.ticketEmailConfirm.trim().toLowerCase(),
-      });
+      if (
+        !canPay ||
+        fund.isPending ||
+        emailError(value.ticketEmail) ||
+        confirmationError(value.ticketEmailConfirm, value.ticketEmail)
+      )
+        return;
+      fund.mutate(
+        {
+          ticketEmail: normalize(value.ticketEmail),
+          ticketEmailConfirm: normalize(value.ticketEmailConfirm),
+        },
+        {
+          onError(error) {
+            const short = failureData(toApiFailure(error), "INSUFFICIENT_BALANCE");
+            if (!short) return;
+            client.setQueryData(walletQuery.queryKey, (current) =>
+              current ? { ...current, balanceCents: short.balanceCents } : current,
+            );
+            void client.invalidateQueries({ queryKey: keys.wallet });
+          },
+        },
+      );
     },
   });
 }
 
-export function Checkout({ deal, fund, onBack }: CheckoutProps) {
-  const form = useCheckoutForm(fund);
-  const total = formatDollars(deal.money.priceCents);
+type CheckoutForm = ReturnType<typeof useCheckoutForm>;
+
+function TransferEmail({ deal, form }: { deal: DealViewT; form: CheckoutForm }) {
+  const demo = deal.ticket.provider === "demo";
+  const provider = ticketProvider(deal.ticket.provider);
+  const seller = deal.sellerFirstName || "The seller";
+  const hint = demo
+    ? "Enter an email for this demo transfer."
+    : `Use your ${provider} sign-in email`;
   return (
-    <div className="flex flex-col gap-5">
-      <p className="font-pv-mono text-pv-action text-xs font-semibold tracking-[0.12em] uppercase">
-        Checkout
-      </p>
-      <h1 className="text-[33px] leading-[1.06] font-extrabold tracking-[-0.035em] md:text-[42px]">
-        Where should {deal.sellerFirstName || "the seller"} send it?
-      </h1>
-      <p className="text-pv-muted">{formatSeatLine(deal.ticket)}</p>
-      <form
-        className="flex flex-col gap-4"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          void form.handleSubmit();
-        }}
-      >
-        <form.Field name="ticketEmail" validators={{ onBlur: ({ value }) => emailError(value) }}>
-          {(field) => (
-            <TextField
-              autoComplete="email"
-              error={field.state.meta.errors.map(String).find(Boolean) ?? null}
-              hint={
-                deal.ticket.provider === "demo"
-                  ? "Use an email for this demo ticket."
-                  : `Use the email you sign in to ${ticketProvider(deal.ticket.provider)} with.`
-              }
-              leading={<Mail aria-hidden className="size-5" />}
-              inputMode="email"
-              label="Ticket account email"
-              maxLength={254}
-              onBlur={field.handleBlur}
-              onChange={(event) => field.handleChange(event.target.value)}
-              type="email"
-              value={field.state.value}
-            />
-          )}
-        </form.Field>
+    <div className="grid gap-[11px] md:gap-[15px]">
+      <div className="grid gap-1.5">
+        <p className="text-pv-muted text-sm leading-[1.4] [overflow-wrap:anywhere] md:text-base">
+          {hint}
+          {!demo ? (
+            <>
+              <span className="md:hidden"> for the transfer.</span>
+              <span className="hidden md:inline">
+                . {seller} will send the ticket to this email.
+              </span>
+            </>
+          ) : null}
+        </p>
         <form.Field
-          name="ticketEmailConfirm"
+          name="ticketEmail"
           validators={{
-            onChangeListenTo: ["ticketEmail"],
-            onChange: ({ value, fieldApi }) =>
-              value &&
-              fieldApi.state.meta.isBlurred &&
-              value.trim().toLowerCase() !==
-                fieldApi.form.getFieldValue("ticketEmail").trim().toLowerCase()
-                ? "The two emails don't match."
-                : undefined,
-            onBlur: ({ value, fieldApi }) =>
-              emailError(value) ??
-              (value.trim().toLowerCase() ===
-              fieldApi.form.getFieldValue("ticketEmail").trim().toLowerCase()
-                ? undefined
-                : "The two emails don't match."),
+            onChange: ({ value }) => emailError(value),
           }}
         >
           {(field) => (
             <TextField
-              autoComplete="off"
-              error={field.state.meta.errors.map(String).find(Boolean) ?? null}
-              leading={<Mail aria-hidden className="size-5" />}
+              label={demo ? "Email" : `${provider} email`}
+              name={field.name}
+              type="email"
               inputMode="email"
-              label="Confirm email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              className="gap-1.5 [&:has([aria-invalid=true])_label]:text-(--app-wine)"
+              inputClassName="h-[46px] px-3.5 md:h-[51px]"
+              error={
+                field.state.meta.isBlurred
+                  ? (field.state.meta.errors.map(String).find(Boolean) ??
+                    emailError(field.state.value))
+                  : null
+              }
               maxLength={254}
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.target.value)}
-              type="email"
               value={field.state.value}
             />
           )}
         </form.Field>
-        <Payment form={form} fund={fund} total={total} />
-      </form>
-      <Button disabled={fund.isPending} variant="quiet" onClick={onBack}>
-        Back to ticket
-      </Button>
+      </div>
+      <form.Field
+        name="ticketEmailConfirm"
+        validators={{
+          onChangeListenTo: ["ticketEmail"],
+          onChange: ({ value, fieldApi }) =>
+            confirmationError(value, fieldApi.form.getFieldValue("ticketEmail")),
+        }}
+      >
+        {(field) => (
+          <TextField
+            label="Confirm email"
+            name={field.name}
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            className="gap-1.5 [&:has([aria-invalid=true])_label]:text-(--app-wine)"
+            inputClassName="h-[46px] px-3.5 md:h-[51px]"
+            error={
+              field.state.meta.isBlurred
+                ? (field.state.meta.errors.map(String).find(Boolean) ??
+                  emailError(field.state.value))
+                : null
+            }
+            maxLength={254}
+            onBlur={field.handleBlur}
+            onChange={(event) => field.handleChange(event.target.value)}
+            value={field.state.value}
+          />
+        )}
+      </form.Field>
     </div>
   );
 }
 
-/** Not enough balance. Demo access can top up right here, otherwise Account explains the options. */
-function ShortOnFunds({ message, dealTotal }: { message: string; dealTotal: string }) {
-  const queryClient = useQueryClient();
-  const wallet = useQuery(walletQuery);
-  const topUp = useMutation({
-    mutationFn: () => api().wallet.claimTestnetFunds({}),
-    onSuccess: (next) => {
-      queryClient.setQueryData(keys.wallet, next);
-      sileo.success({ title: "Demo funds added", description: `Now pay ${dealTotal}.` });
-    },
-  });
-  const canTopUp = wallet.data?.testMode === true && wallet.data.faucet !== null;
-  if (topUp.isSuccess)
-    return (
-      <p className="text-pv-note text-pv-fern font-semibold">
-        Demo funds added. You can now retry payment.
-      </p>
-    );
-  return (
-    <div className="bg-pv-peach flex flex-col gap-3 rounded-[18px] p-4" role="alert">
-      <p className="text-pv-note font-semibold">{message}</p>
-      {canTopUp ? (
-        <Button
-          type="button"
-          icon={<Plus aria-hidden className="size-5" />}
-          busy={topUp.isPending}
-          onClick={() => topUp.mutate()}
-          variant="secondary"
-        >
-          Add demo funds
-        </Button>
-      ) : (
-        <Link className={buttonStyles("secondary")} to="/account">
-          Open Account
-        </Link>
-      )}
-      {topUp.isError ? (
-        <p className="text-pv-note font-semibold">{toApiFailure(topUp.error).message}</p>
-      ) : null}
-    </div>
-  );
-}
-
-function Payment({
-  form,
-  fund,
-  total,
-}: {
-  form: ReturnType<typeof useCheckoutForm>;
-  fund: CheckoutProps["fund"];
-  total: string;
-}) {
+function Payment({ deal, fund }: { deal: DealViewT; fund: CheckoutProps["fund"] }) {
+  const balance = useQuery({ ...walletQuery, refetchOnMount: "always" });
+  const data = balance.data;
+  const price = deal.money.priceCents;
+  const canPay = !!data && data.balanceCents >= price;
+  const form = useCheckoutForm(fund, canPay);
   const failure = fund.isError ? toApiFailure(fund.error) : null;
   const retry = failure ? failureData(failure, "DEAL_RESERVED") : null;
-  const short = failure ? failureData(failure, "INSUFFICIENT_BALANCE") : null;
-
+  const total = formatDollars(price);
   return (
-    <>
-      {" "}
-      {failure && !short ? (
+    <form
+      className="grid gap-3 md:gap-[21px]"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <TransferEmail form={form} deal={deal} />
+      {failure && failure.code !== "INSUFFICIENT_BALANCE" ? (
         <InlineError
           message={
             retry
@@ -198,38 +192,73 @@ function Payment({
           }
         />
       ) : null}
-      {short ? <ShortOnFunds dealTotal={total} message={failure?.message ?? ""} /> : null}
-      <dl className="text-pv-note flex flex-col gap-2">
-        <div className="flex justify-between">
-          <dt>Buyer fee</dt>
-          <dd>$0</dd>
+      {balance.isError && !data ? (
+        <InlineError
+          message="We couldn’t check your balance."
+          onRetry={() => void balance.refetch()}
+        />
+      ) : (
+        <Balance balance={data?.balanceCents} total={total} />
+      )}
+      {data && !canPay ? (
+        <Shortfall data={data} deal={deal} />
+      ) : (
+        <form.Subscribe
+          selector={({ canSubmit, values }) =>
+            canSubmit &&
+            !emailError(values.ticketEmail) &&
+            !confirmationError(values.ticketEmailConfirm, values.ticketEmail)
+          }
+        >
+          {(valid) => (
+            <Button type="submit" busy={fund.isPending} disabled={!canPay || !valid}>
+              Pay {total}
+              <LockKeyhole aria-hidden className="size-4" />
+            </Button>
+          )}
+        </form.Subscribe>
+      )}
+    </form>
+  );
+}
+
+export function Checkout({ deal, fund, onBack }: CheckoutProps) {
+  return (
+    <div className="relative isolate">
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 -z-10 hidden h-[70px] bg-(--wallet-backdrop) md:block"
+      />
+      <div className="mx-auto grid max-w-[1108px] gap-3.5 px-[18px] pt-[6px] pb-7 md:grid-cols-[48%_1fr] md:gap-[8%] md:pt-[64px]">
+        <div className="hidden min-w-0 md:block">
+          <OfferTicket deal={deal} />
+          <div className="border-pv-line mt-6 border-t pt-6">
+            <BuyingTerms deal={deal} checkout />
+          </div>
         </div>
-        <div className="border-pv-line flex justify-between border-t pt-2 text-xl font-bold">
-          <dt>Total</dt>
-          <dd>{total}</dd>
+        <div className="grid min-w-0 content-start gap-3.5 md:gap-6 md:pt-[32px]">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <h1 className="text-[31px] leading-[1.2] font-bold tracking-[-0.04em] md:text-[40px]">
+              Checkout
+            </h1>
+            <Button
+              type="button"
+              className="text-pv-action gap-1.5 px-0 text-[15px] md:text-base"
+              variant="link"
+              disabled={fund.isPending}
+              onClick={onBack}
+            >
+              <ArrowLeft aria-hidden className="size-[17px]" />
+              Back to ticket
+            </Button>
+          </div>
+          <CompactOffer deal={deal} />
+          <Payment deal={deal} fund={fund} />
+          <div className="md:hidden">
+            <BuyingTerms deal={deal} checkout />
+          </div>
         </div>
-      </dl>
-      <form.Subscribe
-        selector={({ canSubmit, values }) =>
-          canSubmit &&
-          !emailError(values.ticketEmail) &&
-          values.ticketEmail.trim().toLowerCase() === values.ticketEmailConfirm.trim().toLowerCase()
-        }
-      >
-        {(canSubmit) => (
-          <Button
-            busy={fund.isPending}
-            disabled={!canSubmit}
-            icon={<Lock aria-hidden className="size-[19px]" />}
-            type="submit"
-          >
-            Pay {total}
-          </Button>
-        )}
-      </form.Subscribe>
-      <p className="text-pv-small text-pv-muted text-center">
-        Your payment is held until you confirm the ticket.
-      </p>
-    </>
+      </div>
+    </div>
   );
 }

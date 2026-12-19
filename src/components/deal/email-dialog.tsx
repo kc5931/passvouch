@@ -1,72 +1,115 @@
+import { Clock } from "lucide-react";
+
+import {
+  bodyText,
+  DealSheet,
+  divider,
+  Heading,
+  noteText,
+  textAction,
+} from "~/components/deal/tracker-layout";
+import { Seats, TransferClock } from "~/components/deal/tracker-parts";
+import type { TransferTime } from "~/components/deal/tracker-parts";
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { EmailSource } from "~/components/email/email-source";
 import type { EmailPick } from "~/components/email/email-source";
-import { Modal } from "~/components/ui/dialog";
+import { Button } from "~/components/ui/button";
 import { LiveStatus } from "~/components/ui/status";
 import { toApiFailure } from "~/lib/errors";
-
-type EmailMutation = DealActions["claim"];
+import { formatDeadline, PROVIDER_LABEL } from "~/lib/format";
+import { formatDollars } from "~/lib/money";
+import { cn } from "~/lib/utils";
+import type { DealViewT } from "~/shared/schemas";
 
 interface EmailDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  dealId: string;
-  kind: "seller_transfer_accepted" | "buyer_transfer_accepted";
-  mutation: EmailMutation;
-  title: string;
-  description: string;
-  uploadTitle: string;
-  uploadHint: string;
-  demoLabel: string;
-  demoVariant: "match" | "wrong_seat";
+  deal: DealViewT;
+  time: TransferTime;
+  mutation: DealActions["claim"];
+  onBack: () => void;
+  reconnecting: boolean;
 }
 
-/**
- * Sends one original email for review. A `processing` answer stays in the dialog until the live
- * update lands.
- */
-export function EmailDialog({
-  open,
-  onOpenChange,
-  dealId,
-  kind,
-  mutation,
-  title,
-  description,
-  uploadTitle,
-  uploadHint,
-  demoLabel,
-  demoVariant,
-}: EmailDialogProps) {
+export function EmailDialog({ deal, time, mutation, onBack, reconnecting }: EmailDialogProps) {
+  const seller = deal.viewerRole === "seller";
+  const { ticket, deadlines } = deal;
+  const provider = PROVIDER_LABEL[ticket.provider];
+  const reviewing = deal.status === "claim_pending";
+  const deadline = seller ? deadlines.refundableAt : reviewing ? deadlines.claimWindowEndsAt : null;
   const processing = mutation.data?.status === "processing";
+  const busy = mutation.isPending || processing;
   const failure = mutation.isError ? toApiFailure(mutation.error).message : null;
-  const pick = (email: EmailPick) =>
+  const amount = formatDollars(deal.money.priceCents);
+
+  function pick(email: EmailPick) {
     mutation.mutate(email, {
-      onSuccess: (result) => result.status === "accepted" && onOpenChange(false),
+      onSuccess: (result) => result.status === "accepted" && onBack(),
     });
-  const changeOpen = (next: boolean) => {
-    if (!next && !mutation.isPending) mutation.reset();
-    onOpenChange(next);
-  };
+  }
+
+  function back() {
+    if (!mutation.isPending) mutation.reset();
+    onBack();
+  }
+
   return (
-    <Modal description={description} onOpenChange={changeOpen} open={open} title={title}>
-      <LiveStatus>{processing || mutation.isPending ? "Checking your email" : ""}</LiveStatus>
-      <EmailSource
-        busy={mutation.isPending || processing}
-        dealId={dealId}
-        demoLabel={demoLabel}
-        demoVariant={demoVariant}
-        error={failure}
-        hint={uploadHint}
-        kind={kind}
-        onSelect={pick}
-        title={mutation.isPending || processing ? "Checking your email" : uploadTitle}
-      />
-      {processing ? (
-        <p className="text-pv-note text-pv-muted">
-          This can take a minute. You can close this and we'll update the page.
+    <DealSheet deal={deal} onBack={back} reconnecting={reconnecting}>
+      {reviewing ? <TransferClock deal={deal} time={time} /> : null}
+      <div className="flex flex-col gap-2">
+        {!seller ? <p className="text-[15px] font-[630]">Seat you ordered</p> : null}
+        <Seats ticket={ticket} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Heading>{seller ? "Upload acceptance email" : "Report a wrong seat"}</Heading>
+        <p className={bodyText}>
+          {ticket.provider === "demo"
+            ? seller
+              ? "Use a demo acceptance email to show the buyer accepted the ticket."
+              : "Use a demo wrong-seat email to try a refund."
+            : seller
+              ? `Use the original ${provider} email saying the buyer accepted your transfer. The email saying you sent it won’t work.`
+              : `Don’t accept a different seat. If you already did, choose the original ${provider} email showing which seat you accepted.`}
+        </p>
+      </div>
+      {seller && deadline ? (
+        <p className="flex items-center gap-2 text-[15px] font-[630]">
+          <Clock aria-hidden className="size-[18px] shrink-0" /> We must verify it before{" "}
+          {formatDeadline(deadline, time.nowMs)}
         </p>
       ) : null}
-    </Modal>
+      {!seller ? (
+        <p className="text-[15px] font-[610]">
+          We’ll refund {amount} if we verify a mismatch
+          {deadline
+            ? ` before ${formatDeadline(deadline, time.nowMs)}. Uploading won’t stop the clock.`
+            : "."}
+        </p>
+      ) : null}
+      <LiveStatus>{busy ? "Checking your email" : ""}</LiveStatus>
+      <EmailSource
+        busy={busy}
+        dealId={deal.id}
+        demoLabel={seller ? "Try demo acceptance email" : "Try demo wrong-seat email"}
+        demoVariant={seller ? "match" : "wrong_seat"}
+        error={failure}
+        hint="Original .eml file up to 2 MB"
+        kind={seller ? "seller_transfer_accepted" : "buyer_transfer_accepted"}
+        onSelect={pick}
+        title={busy ? "Checking your email" : "Choose an email file"}
+      />
+      {processing ? (
+        <p className={noteText}>
+          This can take a minute. You can close this and we’ll update the page.
+        </p>
+      ) : null}
+      {seller ? (
+        <p className={cn(noteText, divider)}>
+          After verification, the buyer can report a different seat. Your payout stays on hold
+          during review.
+        </p>
+      ) : null}
+      <Button variant="quiet" className={cn(textAction, "self-center")} onClick={back}>
+        {reviewing ? "Back to review" : "Back to transfer"}
+      </Button>
+    </DealSheet>
   );
 }

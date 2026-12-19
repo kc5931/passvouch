@@ -46,7 +46,7 @@ function visibleStrings(source: string): string[] {
       [...line.matchAll(/"([^"\\]*(?:\\.[^"\\]*)*)"|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? ""),
     );
   return [...jsxText, ...literals]
-    .map((text) => text.trim())
+    .map((text) => text.replaceAll(/\(--[a-z][a-z0-9-]*\)/g, "").trim())
     .filter((text) => /\s|^[A-Z]/.test(text));
 }
 
@@ -94,6 +94,13 @@ describe("copy rule (§6.4)", () => {
       .filter(({ text }) => BANNED_COPY_PATTERN.test(text))
       .map(({ file }) => file);
     expect(offenders).toEqual([]);
+  });
+
+  it("ignores Tailwind custom properties without hiding prose", () => {
+    const strings = visibleStrings(
+      'const style = "text-(--wallet-nav) font-bold";\nconst copy = "Use your wallet";',
+    );
+    expect(strings.filter(violatesCopyRule)).toEqual(["Use your wallet"]);
   });
 
   it("keeps all UI copy free of banned jargon", () => {

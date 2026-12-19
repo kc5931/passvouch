@@ -1,11 +1,19 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 
-import { TaskLayout, Poster } from "~/components/layout/page";
-import { PersonaChoices } from "~/components/layout/persona-choices";
-import { Button } from "~/components/ui/button";
-import { InlineError, Overline } from "~/components/ui/status";
+import { PersonaChoices, SignInArt } from "~/components/layout/persona-choices";
+import { TicketPrint, ticketPalette } from "~/components/ticket/print";
+import { Button, buttonStyles } from "~/components/ui/button";
+import { InlineError, Skeleton } from "~/components/ui/status";
 import { safeNext, startSocialSignIn, useHealth, useMe } from "~/lib/auth";
+import { formatEventDate, ticketProvider } from "~/lib/format";
+import { formatDollars } from "~/lib/money";
+import { dealQuery } from "~/lib/queries";
+import { cn } from "~/lib/utils";
+import { NanoId } from "~/shared/schemas";
+import type { DealViewT } from "~/shared/schemas";
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>): { next?: string; error?: string } => ({
@@ -16,136 +24,246 @@ export const Route = createFileRoute("/sign-in")({
   component: SignInPage,
 });
 
-function SocialButtons({
-  providers,
-  next,
-}: {
-  providers: readonly ("google" | "apple")[];
-  next: string;
-}) {
-  const [busy, setBusy] = useState<"google" | "apple" | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  async function start(provider: "google" | "apple") {
-    setBusy(provider);
-    setFailed(false);
-    try {
-      await startSocialSignIn(provider, next);
-    } catch {
-      setFailed(true);
-      setBusy(null);
-    }
-  }
-
+function CheckoutTicket({ deal }: { deal: DealViewT }) {
+  const { ticket, money } = deal;
+  const palette = ticketPalette(ticket.eventName);
   return (
-    <div className="flex flex-col gap-3">
-      {providers.includes("google") ? (
-        <Button
-          busy={busy === "google"}
-          disabled={busy === "apple"}
-          className="w-full"
-          icon={
-            <img alt="" className="size-[21px]" height={21} src="/images/google.png" width={21} />
-          }
-          onClick={() => void start("google")}
-          variant="secondary"
-        >
-          Continue with Google
-        </Button>
-      ) : null}
-      {providers.includes("apple") ? (
-        <Button
-          busy={busy === "apple"}
-          disabled={busy === "google"}
-          className="bg-pv-ink text-pv-paper w-full"
-          icon={
-            <span
-              aria-hidden
-              className="size-5 bg-current [mask:url(/images/apple.svg)_center/contain_no-repeat]"
-            />
-          }
-          onClick={() => void start("apple")}
-        >
-          Continue with Apple
-        </Button>
-      ) : null}
-      {failed ? <InlineError message="Sign-in didn't finish. Try another method." /> : null}
+    <div
+      className={cn(
+        "flex min-w-0 flex-col overflow-hidden rounded-[21px] shadow-[0_5px_15px_rgb(0_0_0/0.045)] md:rounded-[24px]",
+        palette.background,
+        palette.foreground,
+      )}
+    >
+      <div className="relative isolate flex min-h-[142px] flex-col justify-between gap-[15px] overflow-hidden p-[17px] pe-[34%] [overflow-wrap:anywhere] md:min-h-[202px] md:p-6 md:pe-[36%]">
+        <TicketPrint
+          title={ticket.eventName}
+          className="absolute -end-[3%] top-1/2 -z-10 aspect-square w-[39%] -translate-y-1/2"
+        />
+        <span className="flex items-center gap-1 text-sm font-semibold md:text-base">
+          <ShieldCheck aria-hidden className="size-4 shrink-0" />
+          {ticket.provider === "demo"
+            ? "Sample ticket"
+            : `${ticketProvider(ticket.provider)} receipt verified`}
+        </span>
+        <div className="text-[15px] font-[535] md:text-lg">
+          <p className="mb-1.5 text-[22px] leading-[1.13] font-[680] tracking-tight md:text-[32px]">
+            {ticket.eventName}
+          </p>
+          <time dateTime={ticket.eventDate}>{formatEventDate(ticket.eventDate)}</time>
+          {ticket.venue ? <p>{ticket.venue}</p> : null}
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-3 bg-(--app-cream) px-[17px] py-2.5 text-[15px] font-[630] text-(--app-carbon) md:px-6 md:text-[18px]">
+        <span className="[overflow-wrap:anywhere]">
+          Sec {ticket.section}, Row {ticket.row}, Seat {ticket.seat}
+        </span>
+        <strong className="text-[21px] md:text-[26px]">{formatDollars(money.priceCents)}</strong>
+      </div>
     </div>
   );
 }
 
 function SignInPage() {
-  const { next, error } = Route.useSearch();
+  const { next } = Route.useSearch();
   const router = useRouter();
   const health = useHealth();
   const me = useMe();
   const destination = safeNext(next);
+  const dealId = NanoId.safeParse(/^\/t\/([^/?#]+)(?:[?#]|$)/.exec(destination)?.[1]).data;
+  const checkout = Boolean(dealId && /[?&]checkout=1(?:[&#]|$)/.test(destination));
+  const deal = useQuery({ ...dealQuery(dealId ?? ""), enabled: checkout });
+  const ticket = checkout && deal.data?.status === "open" ? deal.data : null;
   const demo = health.data?.demo ?? false;
   const social = health.data?.social ?? [];
+  const user = me.data?.user;
+  const failed = health.isError && !health.data;
   const noMethods = health.isSuccess && !demo && social.length === 0;
-
-  function go(path: string) {
-    router.history.push(path);
-  }
-
+  const demoOnly = demo && !social.length;
+  const title = user
+    ? "You’re signed in"
+    : noMethods
+      ? "Sign-in unavailable"
+      : checkout
+        ? "Sign in to check out"
+        : demoOnly
+          ? "Try PassVouch"
+          : "Sign in to PassVouch";
+  const intro = user
+    ? `Continue as ${user.name}.`
+    : failed
+      ? "We couldn’t load the sign-in options. Try again."
+      : noMethods
+        ? "No sign-in methods are available right now. You can still browse tickets and try again later."
+        : checkout
+          ? "You’ll return to this ticket after signing in. Signing in won’t reserve a seat or charge you."
+          : demoOnly
+            ? "Choose a shared account to practice a swap with sample tickets and test money."
+            : "Use the same method each time to find your swaps and balance.";
   return (
-    <TaskLayout
-      artRight
-      poster
-      pass={<Poster label="PassVouch">See you at the show.</Poster>}
-      panel={
-        <div className="flex flex-col gap-6">
-          <Overline className="text-pv-action">PassVouch</Overline>
-          <div className="flex flex-col gap-2">
-            <h1 className="text-[40px] leading-[1.05] font-extrabold tracking-[-0.055em]">
-              Sign in
-            </h1>
-            <p className="text-pv-lead text-pv-muted">
-              Buy, sell and track your tickets in one place.
+    <div
+      className={cn(
+        "mx-auto grid w-full max-w-[1080px] items-center gap-6 px-[18px] pb-safe-or-9 md:grid-cols-[48%_1fr] md:gap-[8%] md:px-6",
+        checkout
+          ? "pt-[34px] md:pt-[156px]"
+          : demoOnly
+            ? "pt-[55px] md:pt-[156px]"
+            : "pt-[25px] md:pt-[105px]",
+      )}
+    >
+      {ticket ? <CheckoutTicket deal={ticket} /> : <SignInArt />}
+      <div className="flex min-w-0 flex-col gap-[26px] md:gap-[30px]">
+        <div className="flex flex-col gap-3 text-center [overflow-wrap:anywhere] md:gap-[15px] md:text-start">
+          <h1 className="text-[clamp(26px,8vw,31px)] leading-[1.12] font-[700] tracking-[-0.031em] md:text-[39px]">
+            {title}
+          </h1>
+          <p className="text-pv-muted mx-auto max-w-[33ch] text-[16px] leading-[1.43] text-balance md:mx-0 md:max-w-none md:text-[18px] md:text-pretty">
+            {intro}
+          </p>
+        </div>
+        {user ? (
+          <Button onClick={() => router.history.push(next ? destination : "/swaps")}>
+            {next ? "Continue" : "Continue to My swaps"}
+            <ArrowRight aria-hidden className="size-[18px]" />
+          </Button>
+        ) : failed ? (
+          <Button busy={health.isFetching} onClick={() => void health.refetch()}>
+            Try again
+          </Button>
+        ) : noMethods ? (
+          <Link to="/browse" className={buttonStyles("primary")}>
+            Browse tickets
+            <ArrowRight aria-hidden className="size-[18px]" />
+          </Link>
+        ) : health.isPending || me.isPending ? (
+          <Skeleton className="h-[110px] w-full" />
+        ) : (
+          <SignInMethods destination={destination} demo={demo} social={social} ticket={ticket} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SignInMethods({
+  destination,
+  demo,
+  social,
+  ticket,
+}: {
+  destination: string;
+  demo: boolean;
+  social: readonly ("apple" | "google")[];
+  ticket: DealViewT | null;
+}) {
+  const { error } = Route.useSearch();
+  const demoOnly = demo && !social.length;
+  const [busy, setBusy] = useState<"google" | "apple" | null>(null);
+  const [cancelled, setCancelled] = useState(Boolean(error));
+  async function start(provider: "google" | "apple") {
+    setBusy(provider);
+    setCancelled(false);
+    try {
+      await startSocialSignIn(provider, destination);
+    } catch {
+      setCancelled(true);
+      setBusy(null);
+    }
+  }
+  return (
+    <>
+      {cancelled ? <InlineError message="Sign-in didn’t finish. Try again." /> : null}
+      {social.length ? (
+        <div className="flex flex-col gap-3">
+          {social.includes("google") ? (
+            <Button
+              variant="secondary"
+              busy={busy === "google"}
+              disabled={busy === "apple"}
+              onClick={() => void start("google")}
+              icon={
+                <img
+                  alt=""
+                  className="size-[21px]"
+                  height={21}
+                  src="/images/google.png"
+                  width={21}
+                />
+              }
+            >
+              Continue with Google
+            </Button>
+          ) : null}
+          {social.includes("apple") ? (
+            <Button
+              busy={busy === "apple"}
+              disabled={busy === "google"}
+              onClick={() => void start("apple")}
+              className="bg-pv-ink text-pv-paper md:bg-pv-ink md:text-pv-paper"
+              icon={
+                <span
+                  aria-hidden
+                  className="size-5 bg-current [mask:url(/images/apple.svg)_center/contain_no-repeat]"
+                />
+              }
+            >
+              Continue with Apple
+            </Button>
+          ) : null}
+          {ticket && ticket.ticket.provider !== "demo" ? (
+            <p className="text-pv-muted flex items-start gap-2 pt-2 text-sm md:text-base">
+              <Mail aria-hidden className="mt-0.5 size-[17px] shrink-0" />
+              Enter your {ticketProvider(ticket.ticket.provider)} email separately at checkout.
             </p>
-          </div>
-          {error ? <InlineError message="Sign-in was canceled. Try another method." /> : null}
-          {me.data?.user ? (
-            <div className="flex w-full flex-col gap-3">
-              <p className="text-pv-body">
-                You're signed in as <strong>{me.data.user.name}</strong>.
-              </p>
-              <Button className="w-full" onClick={() => go(destination)}>
-                Continue
-              </Button>
-            </div>
-          ) : null}
-          {!me.data?.user && social.length > 0 ? (
-            <SocialButtons next={destination} providers={social} />
-          ) : null}
-          {demo ? (
-            <div className="flex w-full flex-col gap-4">
-              {social.length > 0 ? (
-                <div className="text-pv-note text-pv-muted flex items-center gap-4 font-semibold">
-                  <span aria-hidden className="bg-pv-line h-px flex-1" />
-                  Try the live demo
-                  <span aria-hidden className="bg-pv-line h-px flex-1" />
-                </div>
-              ) : (
-                <p className="text-pv-note text-pv-muted font-semibold">Try the live demo</p>
-              )}
-              <PersonaChoices onSignedIn={(_persona, home) => go(next ? destination : home)} />
-              <p className="text-pv-note text-pv-muted">Use sample tickets and test dollars.</p>
-            </div>
-          ) : null}
-          {noMethods ? (
-            <p className="text-pv-body text-pv-muted">
-              Sign-in isn't available right now. Please check back soon.
+          ) : social.includes("google") ? (
+            <p className="text-pv-muted flex items-center justify-center gap-2 text-sm md:text-base">
+              <LockKeyhole aria-hidden className="size-4 shrink-0" />
+              Signing in doesn’t request inbox access.
             </p>
-          ) : null}
-          {health.isError ? (
-            <InlineError
-              message="We couldn't load the sign-in options."
-              onRetry={() => void health.refetch()}
-            />
           ) : null}
         </div>
-      }
-    />
+      ) : null}
+      {demo ? (
+        <DemoChoices demoOnly={demoOnly} destination={destination} disabled={busy !== null} />
+      ) : null}
+    </>
+  );
+}
+
+function DemoChoices({
+  demoOnly,
+  destination,
+  disabled,
+}: {
+  demoOnly: boolean;
+  destination: string;
+  disabled: boolean;
+}) {
+  const { next } = Route.useSearch();
+  const router = useRouter();
+  return (
+    <div className={cn("flex flex-col gap-3", !demoOnly && "border-pv-line border-t pt-6 md:pt-7")}>
+      {!demoOnly ? (
+        <>
+          <h2 className="text-[21px] leading-tight font-[690] tracking-tight md:text-[23px]">
+            Try the demo
+          </h2>
+          <p className="text-pv-muted text-[15px] text-pretty md:text-base">
+            Use sample tickets and test money in a shared account.
+          </p>
+        </>
+      ) : null}
+      <PersonaChoices
+        disabled={disabled}
+        size={demoOnly ? "large" : "inline"}
+        onSignedIn={(_persona, home) => router.history.push(next ? destination : home)}
+      />
+      {demoOnly ? (
+        <p className="text-pv-muted mt-2 flex items-start gap-2 text-sm md:text-base">
+          <UserRound aria-hidden className="mt-0.5 size-[17px] shrink-0" />
+          Switch roles in Account. Avoid sharing personal information in the demo.
+        </p>
+      ) : null}
+    </div>
   );
 }

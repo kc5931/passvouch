@@ -1,158 +1,176 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 
-import { formatDeadline, formatRemaining, spokenRemaining } from "~/lib/format";
+import { formatDeadline, formatRemaining, pluralize, spokenRemaining } from "~/lib/format";
+import { formatDollars } from "~/lib/money";
 import { keys } from "~/lib/queries";
-import { instantMs, countdownAt, useDeadlineRefresh } from "~/lib/use-countdown";
+import { instantMs, useDeadlineRefresh, useNow } from "~/lib/use-countdown";
 import { cn } from "~/lib/utils";
 import type { DealViewT } from "~/shared/schemas";
 
-export interface ClockInterval {
-  label: string;
-  startIso: string;
-  endIso: string;
+type Deal = DealViewT;
+
+/** All durations come from this swap, including custom transfer times and short demos. */
+export function duration(start: string | null, end: string | null, adjective = false) {
+  if (!start || !end) return null;
+  const seconds = (instantMs(end) - instantMs(start)) / 1000;
+  if (seconds <= 0) return null;
+  const unit = seconds % 3600 === 0 ? "hour" : seconds % 60 === 0 ? "minute" : "second";
+  const count = seconds / (unit === "hour" ? 3600 : unit === "minute" ? 60 : 1);
+  return adjective ? `${count}-${unit}` : pluralize(count, unit);
 }
 
-/**
- * Which stretch of time the deal is in right now, from UTC instants. Returns `null` when no timer applies, so the clock is hidden rather than
- * invented.
- */
-export function activeInterval(deal: DealViewT, nowMs: number): ClockInterval | null {
-  const { deadlines, timeline } = deal;
-  const waitingForRefund = (from: string | null): ClockInterval | null =>
-    from && deadlines.refundableAt && instantMs(from) < instantMs(deadlines.refundableAt)
-      ? { label: "Refund available at", startIso: from, endIso: deadlines.refundableAt }
-      : null;
-
-  if (deal.status === "claim_pending" && timeline.claimInitiatedAt && deadlines.claimWindowEndsAt)
-    return {
-      label: "Review ends",
-      startIso: timeline.claimInitiatedAt,
-      endIso: deadlines.claimWindowEndsAt,
-    };
-  if (deal.status === "funded" && timeline.fundedAt && deadlines.transferBy) {
-    if (nowMs >= instantMs(deadlines.transferBy)) return waitingForRefund(deadlines.transferBy);
-    return { label: "Transfer by", startIso: timeline.fundedAt, endIso: deadlines.transferBy };
-  }
-  if (deal.status === "transferred" && timeline.transferMarkedAt && deadlines.inspectBy) {
-    if (nowMs >= instantMs(deadlines.inspectBy)) return waitingForRefund(deadlines.inspectBy);
-    return { label: "Check by", startIso: timeline.transferMarkedAt, endIso: deadlines.inspectBy };
-  }
-  return null;
-}
-
-const RADIUS = 20;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-
-/**
- * One radial clock. The arc and the text come from the same current instant, and the deadline is
- * always written out.
- */
-export function TransferClock({ deal, nowMs }: { deal: DealViewT; nowMs: number }) {
+export function useTransferTime(deal: Deal) {
+  const nowMs = useNow();
   const queryClient = useQueryClient();
-  const interval = activeInterval(deal, nowMs);
-  const first =
-    deal.status === "funded"
-      ? deal.deadlines.transferBy
-      : deal.status === "transferred"
-        ? deal.deadlines.inspectBy
+  const { deadlines, status } = deal;
+  const cutoff =
+    status === "funded"
+      ? deadlines.transferBy
+      : status === "transferred"
+        ? deadlines.inspectBy
         : null;
+  const review = status === "claim_pending" ? deadlines.claimWindowEndsAt : null;
+  const refund = cutoff ? deadlines.refundableAt : null;
   const refresh = () => void queryClient.invalidateQueries({ queryKey: keys.deal(deal.id) });
-  useDeadlineRefresh(first, nowMs, refresh);
-  useDeadlineRefresh(
-    interval?.endIso === first ? null : (interval?.endIso ?? null),
-    nowMs,
-    refresh,
-  );
-  if (!interval) return null;
-  const countdown = countdownAt(instantMs(interval.startIso), instantMs(interval.endIso), nowMs);
-  if (!countdown) return null;
-  const spoken = countdown.elapsed ? "Time is up" : spokenRemaining(countdown.remainingMs);
+  useDeadlineRefresh(cutoff, nowMs, refresh);
+  useDeadlineRefresh(refund, nowMs, refresh);
+  useDeadlineRefresh(review, nowMs, refresh);
+  const expired = cutoff !== null && nowMs >= instantMs(cutoff);
+  const reviewEnded =
+    status === "claim_finalizable" || (review !== null && nowMs >= instantMs(review));
+  const reviewLength = duration(deal.timeline.claimInitiatedAt, deadlines.claimWindowEndsAt, true);
+  const wait = duration(deadlines.inspectBy ?? deadlines.transferBy, deadlines.refundableAt, true);
+  const end = review ?? (expired ? refund : cutoff);
+  return { nowMs, expired, reviewEnded, wait, reviewLength, end };
+}
+
+export type TransferTime = ReturnType<typeof useTransferTime>;
+
+function clockLabel(deal: Deal, time: TransferTime) {
+  const seller = deal.viewerRole === "seller";
+  if (deal.status === "claim_pending") return "Review ends at";
+  if (time.expired) return seller ? "Buyer can request a refund at" : "Refund available at";
+  if (deal.status === "transferred") return seller ? "Buyer checks by" : "Check by";
+  if (!seller) return "Transfer by";
+  return deal.transferTo && deal.buyerDetailsMatch ? "Send by" : "Window ends at";
+}
+
+export function TransferClock({ deal, time }: { deal: Deal; time: TransferTime }) {
+  const { end, nowMs, reviewEnded, wait } = time;
+  const reviewEnd = deal.deadlines.claimWindowEndsAt;
+  if (reviewEnded && reviewEnd)
+    return (
+      <p className="text-pv-fern flex items-center gap-2 text-[15px] font-[630]">
+        <Check aria-hidden className="size-[18px] shrink-0" />
+        Review ended at {formatDeadline(reviewEnd, nowMs)}
+      </p>
+    );
+  const icon = <Clock aria-hidden className="size-[18px] shrink-0" strokeWidth={1.8} />;
+  if (deal.status === "refundable")
+    return (
+      <p className="flex items-center gap-2 text-[15px] font-[630]">
+        {icon}The {wait ? `${wait} ` : ""}wait is over
+      </p>
+    );
+  if (!end) return null;
+  const label = clockLabel(deal, time);
+  const remaining = instantMs(end) - nowMs;
+  const deadline = formatDeadline(end, nowMs);
   return (
-    <div className="@container flex flex-wrap items-center gap-3">
-      <svg aria-hidden className="size-[46px] shrink-0 -rotate-90" viewBox="0 0 46 46">
-        <circle cx="23" cy="23" fill="none" r={RADIUS} stroke="var(--bo-rule)" strokeWidth="4" />
-        <circle
-          cx="23"
-          cy="23"
-          fill="none"
-          r={RADIUS}
-          stroke="var(--bo-cta)"
-          strokeDasharray={`${CIRCUMFERENCE * countdown.fraction} ${CIRCUMFERENCE}`}
-          strokeLinecap={countdown.elapsed ? "butt" : "round"}
-          strokeWidth="4"
-        />
-      </svg>
-      <div
-        aria-label={`${interval.label} ${formatDeadline(interval.endIso, nowMs)}. ${spoken}`}
-        aria-live="off"
-        className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2"
-        role="timer"
-      >
-        <span className="pv-tnum text-[28px] leading-[1.1] font-extrabold tracking-[-0.02em] @min-[365px]:text-[37px] @min-[430px]:text-[42px]">
-          {formatRemaining(countdown.remainingMs)}{" "}
-          <span className="text-pv-note text-pv-muted ms-2 font-bold">left</span>
-        </span>
-        <span className="text-pv-small text-pv-muted">
-          {interval.label}{" "}
-          <time className="text-pv-ink block font-bold" dateTime={interval.endIso}>
-            {formatDeadline(interval.endIso, nowMs)}
-          </time>
-        </span>
-      </div>
+    <div
+      role="timer"
+      aria-live="off"
+      aria-label={`${label} ${deadline}. ${spokenRemaining(remaining)}`}
+      className="flex items-center gap-2 text-[15px] leading-[1.38] font-[630]"
+    >
+      {icon}
+      <span className="min-w-0 flex-1">
+        {label} <time dateTime={end}>{deadline.replaceAll(" ", "\u00a0")}</time>
+      </span>
+      <span className="shrink-0 tabular-nums">{formatRemaining(remaining)} left</span>
     </div>
   );
 }
 
-const STEPS = ["Payment held", "Transferring", "Complete"] as const;
-
-/**
- * Payment held, Transferring, Complete. The active step carries `aria-current` and a ring on top of
- * the text.
- */
-export function StepBar({ complete }: { complete: boolean }) {
-  const active = complete ? STEPS.length : 1;
+export function Seats({ ticket }: { ticket: Deal["ticket"] }) {
+  const cells = [
+    ["Section", ticket.section],
+    ["Row", ticket.row],
+    ["Seat", ticket.seat],
+  ] as const;
   return (
-    <ol aria-label="Progress" className="grid grid-cols-3 gap-2">
-      {STEPS.map((step, index) => {
-        const done = index < active;
-        const current = index === active;
-        return (
-          <li
-            key={step}
-            aria-current={current ? "step" : undefined}
-            className="flex flex-col gap-2"
+    <dl className="bg-pv-recess md:bg-pv-peach @container grid grid-cols-3 divide-x divide-current/20 rounded-2xl py-4 text-center">
+      {cells.map(([label, value]) => (
+        <div className="min-w-0 px-1" key={label}>
+          <dt className="text-pv-muted text-xs leading-[1.4] font-semibold tracking-[0.09em] uppercase">
+            {label}
+          </dt>
+          <dd
+            className={cn(
+              value.length > 4 ? "text-lg" : "text-[clamp(26px,7.5cqw,34px)]",
+              "mt-[3px] leading-[1.06] font-[660] tracking-normal",
+            )}
           >
-            <span
-              className={cn(
-                "h-1.5 rounded-pv-round",
-                done ? "bg-pv-fern" : current ? "bg-pv-action" : "bg-pv-line",
-              )}
-            />
-            <span
-              className={cn(
-                "flex items-center justify-center gap-1 text-xs font-bold text-center",
-                !done && !current && "text-pv-muted",
-              )}
-            >
-              {done ? (
-                <span className="bg-pv-fern text-pv-on-fern grid size-4 shrink-0 place-items-center rounded-full">
-                  <Check aria-hidden className="size-3" />
-                </span>
-              ) : (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-4 shrink-0 rounded-full border-2",
-                    current ? "border-pv-action ring-2 ring-pv-action/25" : "border-pv-edge",
-                  )}
-                />
-              )}
-              {step}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function PriceLine({
+  label,
+  cents,
+  total,
+  separated,
+}: {
+  label: string;
+  cents: number;
+  total?: boolean;
+  separated?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-2 leading-[1.25]",
+        separated && "border-pv-line border-t pt-[11px]",
+      )}
+    >
+      <dt
+        className={
+          total ? "text-[17px] font-[630] tracking-[-0.018em]" : "text-pv-muted font-[460]"
+        }
+      >
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          "shrink-0",
+          total ? "text-2xl leading-[1.25] font-bold tracking-[-0.032em]" : "font-[630]",
+        )}
+      >
+        {formatDollars(cents)}
+      </dd>
+    </div>
+  );
+}
+
+export function Breakdown({
+  money,
+  recipient,
+  payment,
+}: {
+  money: Deal["money"];
+  recipient: string;
+  payment?: boolean;
+}) {
+  return (
+    <dl className="flex flex-col gap-[11px]">
+      <PriceLine label={payment ? "Payment on hold" : "Ticket price"} cents={money.priceCents} />
+      <PriceLine label="Seller fee (1%)" cents={money.feeCents} />
+      <PriceLine label={recipient} cents={money.sellerPayoutCents} total separated />
+    </dl>
   );
 }

@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { SignInArt } from "~/components/layout/persona-choices";
 import { buttonStyles } from "~/components/ui/button";
 import { TicketGlyph } from "~/components/ui/icons";
 import { Skeleton } from "~/components/ui/status";
@@ -23,70 +24,6 @@ export function Page({
 }) {
   return (
     <div className={cn("mx-auto w-full px-5 md:px-6", WIDTH[width], className)}>{children}</div>
-  );
-}
-
-export function TaskLayout({
-  pass,
-  panel,
-  artRight = false,
-  compact = false,
-  poster = false,
-}: {
-  pass: ReactNode;
-  panel: ReactNode;
-  artRight?: boolean;
-  compact?: boolean;
-  poster?: boolean;
-}) {
-  return (
-    <div className="@container/flow mx-auto w-full max-w-[1152px] px-3 py-5 sm:px-6 md:py-12">
-      <div className="bg-pv-white border-pv-line grid grid-cols-1 overflow-clip rounded-[24px] border @min-[920px]/flow:min-h-[630px] @min-[920px]/flow:grid-cols-2">
-        <div
-          className={cn(
-            "relative isolate flex min-w-0 items-center justify-center bg-(--bo-red)",
-            artRight && "order-last",
-            compact && "bg-(--bo-stage)",
-            compact && "hidden @min-[920px]/flow:flex",
-            !poster && "px-4 py-5 @min-[920px]/flow:px-10 @min-[920px]/flow:py-12",
-          )}
-        >
-          <Arena quiet={compact} />
-          {poster ? (
-            pass
-          ) : (
-            <div className="w-full max-w-[302px] @min-[920px]/flow:max-w-[400px]">{pass}</div>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col justify-center px-5 py-[26px] [overflow-wrap:anywhere] @min-[920px]/flow:px-12 @min-[920px]/flow:py-11">
-          {panel}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function Arena({ quiet = false }: { quiet?: boolean }) {
-  return (
-    <img
-      alt=""
-      className={cn(
-        "absolute inset-0 -z-10 size-full object-cover",
-        quiet && "opacity-[0.14] mix-blend-luminosity",
-      )}
-      src="/images/arena-graded.jpg"
-    />
-  );
-}
-
-export function Poster({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="text-pv-cream flex min-h-60 w-full flex-col justify-end gap-4 self-stretch bg-linear-to-t from-black/85 via-black/50 to-transparent p-7 @min-[920px]/flow:p-12">
-      <p className="font-pv-mono text-xs font-semibold tracking-[0.14em] uppercase">{label}</p>
-      <p className="font-pv-serif text-[38px] leading-[1.04] font-[560] tracking-[-0.04em] text-balance italic @min-[920px]/flow:text-[60px]">
-        {children}
-      </p>
-    </div>
   );
 }
 
@@ -127,20 +64,19 @@ export function RequireSession({ children, reason }: { children: ReactNode; reas
     );
   if (data?.user) return children;
   return (
-    <Page width="narrow">
-      <EmptyNotice
-        action={
-          <Link
-            className={buttonStyles("primary")}
-            search={{ next: `${pathname}${search}` }}
-            to="/sign-in"
-          >
-            Sign in
-          </Link>
-        }
-        body={reason}
-        title="Sign in to continue"
-      />
+    <Page className="max-w-[440px] pt-14 text-center md:pt-24">
+      <SignInArt />
+      <h1 className="mt-7 text-[32px] font-bold tracking-[-0.055em]">
+        {pathname === "/swaps" ? "My swaps" : pathname === "/account" ? "Account" : "Sell a ticket"}
+      </h1>
+      <p className="text-pv-muted mx-auto my-5 max-w-[32ch]">{reason}</p>
+      <Link
+        className={buttonStyles("primary", "w-full")}
+        search={{ next: pathname + search }}
+        to="/sign-in"
+      >
+        Sign in
+      </Link>
     </Page>
   );
 }

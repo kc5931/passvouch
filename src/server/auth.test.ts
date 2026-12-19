@@ -7,8 +7,10 @@ import type { PassVouchEnv } from "./env";
 
 function sessionCookie(response: Response): string {
   const cookies = response.headers.getSetCookie();
-  const session = cookies.find((cookie) => cookie.startsWith("pv.session_token="));
-  if (!session) throw new Error(`no session cookie in ${cookies.join(" | ")}`);
+  const session = cookies.find((cookie) => cookie.startsWith("__Secure-pv.session_token="));
+  if (!session) throw new Error("Missing secure PassVouch session cookie");
+  expect(session).toMatch(/; Secure(;|$)/);
+  expect(session).toContain("; HttpOnly");
   return session.split(";")[0] ?? "";
 }
 

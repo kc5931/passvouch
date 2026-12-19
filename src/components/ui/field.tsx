@@ -37,7 +37,7 @@ export function TextField({
         <Field.Control
           render={<Input {...inputProps} />}
           className={cn(
-            "pv-focus h-[54px] w-full min-w-0 rounded-pv-control border-[1.5px] border-pv-edge bg-pv-white px-5 text-[16px] font-medium tracking-[-0.02em] text-pv-ink outline-none placeholder:text-pv-muted aria-[invalid=true]:border-pv-action md:h-[58px]",
+            "pv-focus h-12 w-full min-w-0 rounded-pv-control border-[1.5px] border-pv-edge bg-pv-white px-5 text-[16px] font-medium tracking-[-0.02em] text-pv-ink outline-none placeholder:text-pv-muted aria-[invalid=true]:border-(--app-wine) md:h-[52px]",
             leading && "ps-12",
             trailing && "pe-24",
             inputClassName,
@@ -50,7 +50,7 @@ export function TextField({
       ) : null}
       <Field.Error
         match={error ? true : undefined}
-        className="text-pv-note text-pv-action font-semibold"
+        className="text-pv-note font-semibold text-(--app-wine)"
       >
         {error}
       </Field.Error>

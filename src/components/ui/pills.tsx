@@ -39,7 +39,7 @@ export function PillGroup<T extends string>({
       aria-label={label}
       className={cn(
         "flex flex-wrap gap-2",
-        segmented && "gap-0 rounded-pv-control bg-pv-recess p-1",
+        segmented && "flex-nowrap gap-[3px] rounded-xl bg-(--app-soft) p-1",
         className,
       )}
       onValueChange={(next) => {
@@ -53,10 +53,10 @@ export function PillGroup<T extends string>({
           key={option.value}
           aria-label={option.description}
           className={cn(
-            "pv-focus pv-press pv-hit inline-flex min-h-11 cursor-pointer select-none items-center justify-center rounded-pv-round px-3 md:px-4 text-pv-note font-bold tracking-[-0.015em] text-pv-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+            "pv-focus pv-press pv-hit inline-flex cursor-pointer select-none items-center justify-center gap-1.5 tracking-[-0.015em] aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
             segmented
-              ? "rounded-[9px] px-2 md:px-3 flex-1 data-[checked]:bg-pv-ink data-[checked]:text-pv-paper"
-              : "border-[1.5px] border-pv-edge hover:bg-pv-ink/5 data-[checked]:border-pv-ink data-[checked]:bg-pv-ink data-[checked]:text-pv-paper",
+              ? "min-h-9 grow rounded-lg px-1 text-sm font-semibold text-pv-muted hover:text-pv-ink data-checked:bg-pv-white data-checked:text-pv-ink data-checked:shadow-[0_1px_4px_#19182a1c] md:text-[15px]"
+              : "min-h-11 rounded-pv-round px-3 md:px-4 text-pv-note font-bold text-pv-ink border-[1.5px] border-pv-edge hover:bg-pv-ink/5 data-[checked]:border-pv-ink data-[checked]:bg-pv-ink data-[checked]:text-pv-paper",
             fill && "flex-1",
           )}
           disabled={option.disabled}

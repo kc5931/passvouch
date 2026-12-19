@@ -7,7 +7,7 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 const BACKDROP =
-  "fixed inset-0 z-40 bg-black/45 transition-opacity duration-[120ms] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[starting-style]:duration-[180ms] motion-reduce:transition-none";
+  "fixed inset-0 z-40 bg-black/45 backdrop-blur-[5px] transition-opacity duration-[120ms] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[starting-style]:duration-[180ms] motion-reduce:transition-none";
 
 const POPUP = cn(
   "pv-focus fixed z-50 flex flex-col gap-4 bg-pv-paper p-6 text-pv-ink shadow-2xl outline-none",
@@ -18,10 +18,11 @@ const POPUP = cn(
   "motion-reduce:transition-none motion-reduce:data-[starting-style]:transform-none",
 );
 
-const TITLE = "pe-10 text-pv-subtitle font-extrabold leading-[1.15] tracking-[-0.04em]";
+const TITLE = "pe-10 text-[28px] font-bold leading-[1.15] tracking-[-0.04em]";
 const DESCRIPTION = "text-pv-body leading-[1.45] text-pv-muted";
 
 interface ModalProps {
+  className?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -30,15 +31,15 @@ interface ModalProps {
 }
 
 /** Selection and form surfaces. A phone gets a bottom sheet with an explicit close action. */
-export function Modal({ open, onOpenChange, title, description, children }: ModalProps) {
+export function Modal({ className, open, onOpenChange, title, description, children }: ModalProps) {
   return (
     <Dialog.Root onOpenChange={onOpenChange} open={open}>
       <Dialog.Portal>
         <Dialog.Backdrop className={BACKDROP} />
-        <Dialog.Popup className={POPUP}>
+        <Dialog.Popup className={cn(POPUP, className)}>
           <Dialog.Close
             aria-label="Close"
-            className="pv-focus pv-hit pv-press text-pv-muted hover:bg-pv-ink/5 rounded-pv-control absolute end-4 top-4 inline-flex size-9 items-center justify-center"
+            className="pv-focus pv-hit pv-press absolute end-4 top-4 inline-flex size-9 items-center justify-center rounded-full bg-(--app-cream) text-(--app-brick) hover:brightness-95"
           >
             <X aria-hidden className="size-5" />
           </Dialog.Close>

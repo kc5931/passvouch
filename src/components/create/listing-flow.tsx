@@ -1,24 +1,20 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Lock } from "lucide-react";
 import { useRef, useState } from "react";
 import type { z } from "zod";
 
 import { ListingFields } from "~/components/create/listing-fields";
-import { priceError, SeatStep } from "~/components/create/seat-and-price";
+import { ListingStep, ReceiptStep, STEP_GRID } from "~/components/create/listing-step";
+import { priceError, SeatTicket } from "~/components/create/seat-and-price";
 import { ShareState } from "~/components/create/share-state";
-import { EmailSource } from "~/components/email/email-source";
 import type { EmailPick } from "~/components/email/email-source";
-import { TaskLayout, Poster } from "~/components/layout/page";
-import { Pass, TicketStub } from "~/components/ticket/pass";
-import type { PassTicket } from "~/components/ticket/pass";
-import { Button } from "~/components/ui/button";
-import { InlineError, LiveStatus, Overline } from "~/components/ui/status";
+import { InlineError } from "~/components/ui/status";
+import type { ApiFailure } from "~/lib/errors";
 import { failureData, toApiFailure } from "~/lib/errors";
-import { pluralize } from "~/lib/format";
 import { parsePriceInput } from "~/lib/money";
 import { api, keys, PUBLIC_PREFIX } from "~/lib/queries";
+import { cn } from "~/lib/utils";
 import { defaultTransferWindowSeconds } from "~/shared/deal-status";
 import type { procedureSchemas, DealViewT } from "~/shared/schemas";
 
@@ -27,7 +23,7 @@ type Verified = z.infer<typeof procedureSchemas.dealsVerifyListingEmail.output>;
 function useListingVerification() {
   const [verified, setVerified] = useState<Verified | null>(null);
   const [verifying, setVerifying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ApiFailure | null>(null);
   const [seatIndex, setSeatIndex] = useState<number | null>(null);
   const attempt = useRef(0);
 
@@ -44,14 +40,14 @@ function useListingVerification() {
       const open = result.seats.filter((seat) => !seat.alreadyListed);
       if (open.length === 1 && open[0]) setSeatIndex(open[0].index);
     } catch (failure) {
-      if (mine === attempt.current) setError(toApiFailure(failure).message);
+      if (mine === attempt.current) setError(toApiFailure(failure));
     } finally {
       if (mine === attempt.current) setVerifying(false);
     }
   }
 
   /** Clears the check and makes any response still in flight stale. */
-  function reset(message?: string) {
+  function reset(message?: ApiFailure) {
     attempt.current += 1;
     setVerified(null);
     setVerifying(false);
@@ -64,42 +60,18 @@ function useListingVerification() {
 
 export function ListingFlow() {
   const check = useListingVerification();
-  if (!check.verified)
+  if (!check.verified || check.verified.seats.every((seat) => seat.alreadyListed))
     return (
-      <TaskLayout
-        artRight
-        poster
-        pass={<Poster label="One link per seat">Pass your seat to another fan</Poster>}
-        panel={
-          <div className="flex flex-col gap-5">
-            <Overline className="text-pv-action">Step 1 of 2</Overline>
-            <h1 className="text-[33px] leading-[1.06] font-extrabold tracking-[-0.029em] md:text-[42px]">
-              Create a swap link
-            </h1>
-            <p className="text-pv-muted">
-              Start with your original Ticketmaster or AXS purchase email.
-            </p>
-            <LiveStatus>{check.verifying ? "Checking your receipt" : ""}</LiveStatus>
-            <EmailSource
-              busy={check.verifying}
-              demoLabel="Try demo receipt"
-              error={check.error}
-              hint="Original .eml file, up to 2 MB"
-              kind="listing_receipt"
-              onSelect={(email) => void check.verify(email)}
-              title={check.verifying ? "Checking your receipt" : "Drop your receipt email here"}
-            />
-            <p className="text-pv-note text-pv-muted flex items-start gap-3">
-              <Lock aria-hidden className="text-pv-fern size-5 shrink-0" />
-              The buyer sees your ticket details. Your receipt stays private.
-            </p>
-          </div>
-        }
+      <ReceiptStep
+        busy={check.verifying}
+        failure={check.error}
+        onSelect={(email) => void check.verify(email)}
+        reset={() => check.reset()}
+        listed={check.verified?.ticket}
       />
     );
   return <VerifiedListing check={check} verified={check.verified} />;
 }
-
 function useListingForm({ check, verified }: { check: Check; verified: Verified }) {
   const queryClient = useQueryClient();
   const [created, setCreated] = useState<{ deal: DealViewT; shareUrl: string } | null>(null);
@@ -121,8 +93,8 @@ function useListingForm({ check, verified }: { check: Check; verified: Verified 
     },
     onError: (failure) => {
       submitted.current = false;
-      if (toApiFailure(failure).code === "VERIFICATION_EXPIRED")
-        check.reset("Your receipt check expired. Upload the email again.");
+      const reason = toApiFailure(failure);
+      if (reason.code === "VERIFICATION_EXPIRED") check.reset(reason);
     },
   });
 
@@ -153,120 +125,75 @@ function useListingForm({ check, verified }: { check: Check; verified: Verified 
   return { form, price, isPublic, transferWindowSeconds, create, created };
 }
 
-function ReceiptBanner({
-  count,
-  busy,
-  onReset,
-}: {
-  count: number;
-  busy: boolean;
-  onReset: () => void;
-}) {
-  return (
-    <div className="text-pv-note flex flex-wrap items-center justify-between gap-2">
-      <output className="text-pv-fern font-bold">
-        Receipt checked, {pluralize(count, "seat")} found
-      </output>
-      <Button disabled={busy} onClick={onReset} type="button" variant="quiet">
-        Change receipt
-      </Button>
-    </div>
-  );
-}
-
+type Check = ReturnType<typeof useListingVerification>;
 function VerifiedListing({ check, verified }: { check: Check; verified: Verified }) {
   const { form, price, isPublic, transferWindowSeconds, create, created } = useListingForm({
     check,
     verified,
   });
   if (created) return <ShareState deal={created.deal} shareUrl={created.shareUrl} />;
-
-  const parsed = parsePriceInput(price);
+  const demo = verified.ticket.provider === "demo";
   const seat = verified.seats.find((option) => option.index === check.seatIndex);
-  const ready = parsed.kind === "ok" && seat !== undefined;
-  const previewTicket: PassTicket = {
-    ...verified.ticket,
-    section: seat?.section ?? "-",
-    row: seat?.row ?? "-",
-    seat: seat?.seat ?? "-",
-  };
+  const ready = parsePriceInput(price).kind === "ok" && !!seat && !seat.alreadyListed;
   const failure = create.isError ? toApiFailure(create.error) : null;
   const existing = failure ? failureData(failure, "SEAT_ALREADY_LISTED") : null;
-
   return (
-    <TaskLayout
-      artRight
-      compact
-      pass={
-        <Pass
-          ticket={previewTicket}
-          kind="price"
-          priceCents={parsed.kind === "ok" ? parsed.cents : undefined}
-        />
-      }
-      panel={
-        <form
-          className="flex flex-col gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
+    <ListingStep title={demo ? "Demo listing" : "Set your price"} step={2}>
+      <form
+        className={cn(STEP_GRID, "gap-y-3.5")}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <SeatTicket
+          ticket={verified.ticket}
+          seats={verified.seats}
+          value={check.seatIndex}
+          busy={create.isPending}
+          onChange={(next) => {
+            if (create.isPending) return;
+            create.reset();
+            check.setSeatIndex(next);
           }}
-        >
-          <Overline className="text-pv-action">Step 2 of 2</Overline>
-          <h1 className="text-[33px] leading-[1.06] font-extrabold tracking-[-0.029em] md:text-[42px]">
-            Set your price
-          </h1>
-          <ReceiptBanner
-            busy={create.isPending}
-            count={verified.seats.length}
-            onReset={() => check.reset()}
-          />
-          <SeatStep
-            onChange={check.setSeatIndex}
-            seatIndex={check.seatIndex}
-            seats={verified.seats}
-          />
-          <div className="@min-[920px]/flow:hidden">
-            <TicketStub ticket={previewTicket} />
-          </div>
-          {seat ? (
-            <form.Field
-              name="price"
-              validators={{
-                onBlur: ({ value }) => priceError(value),
-                onChange: ({ value }) => priceError(value),
-              }}
-            >
-              {(field) => (
-                <ListingFields
-                  busy={create.isPending}
-                  isPublic={isPublic}
-                  onPriceBlur={field.handleBlur}
-                  onPriceChange={field.handleChange}
-                  onPublicChange={(next) => form.setFieldValue("isPublic", next)}
-                  onWindowChange={(seconds) => form.setFieldValue("transferWindowSeconds", seconds)}
-                  price={field.state.value}
-                  priceFieldError={field.state.meta.errors.map(String).find(Boolean) ?? null}
-                  ready={ready}
-                  transferWindowSeconds={transferWindowSeconds}
-                />
-              )}
-            </form.Field>
-          ) : null}
+          onReset={() => check.reset()}
+        />
+        <div className="flex min-w-0 flex-col gap-[18px] md:gap-[25px]">
+          <form.Field
+            name="price"
+            validators={{
+              onBlur: ({ value }) => priceError(value),
+              onChange: ({ value }) => priceError(value),
+            }}
+          >
+            {(field) => (
+              <ListingFields
+                busy={create.isPending}
+                demo={demo}
+                isPublic={isPublic}
+                onPriceBlur={field.handleBlur}
+                onPriceChange={field.handleChange}
+                onPublicChange={(next) => form.setFieldValue("isPublic", next)}
+                onWindowChange={(seconds) => form.setFieldValue("transferWindowSeconds", seconds)}
+                price={field.state.value}
+                priceFieldError={field.state.meta.errors.map(String).find(Boolean) ?? null}
+                ready={ready}
+                transferWindowSeconds={transferWindowSeconds}
+              />
+            )}
+          </form.Field>
           {failure ? <InlineError message={failure.message} /> : null}
           {existing?.dealId ? (
             <Link
-              className="text-pv-note font-bold underline underline-offset-4"
-              params={{ dealId: existing.dealId }}
               to="/t/$dealId"
+              params={{ dealId: existing.dealId }}
+              className="pv-focus pv-hit self-start font-semibold underline underline-offset-4"
             >
               Open your listing
             </Link>
           ) : null}
-        </form>
-      }
-    />
+        </div>
+      </form>
+    </ListingStep>
   );
 }
-
-type Check = ReturnType<typeof useListingVerification>;

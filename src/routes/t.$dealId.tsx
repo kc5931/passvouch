@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { OpenPanel, UnavailablePanel } from "~/components/deal/open-panel";
 import {
@@ -12,12 +12,10 @@ import { SellerTracker } from "~/components/deal/seller-tracker";
 import { BuyerTracker } from "~/components/deal/tracker";
 import { useDealActions } from "~/components/deal/use-deal-actions";
 import type { DealActions } from "~/components/deal/use-deal-actions";
-import { EmptyNotice, TaskLayout } from "~/components/layout/page";
-import { Pass, TicketStub } from "~/components/ticket/pass";
-import { buttonStyles } from "~/components/ui/button";
+import { Page } from "~/components/layout/page";
+import { SwapsContent } from "~/components/ticket/swaps-content";
 import { InlineError, Skeleton } from "~/components/ui/status";
 import { useMe } from "~/lib/auth";
-import { isTerminal, isTracking } from "~/lib/deal-copy";
 import { toApiFailure } from "~/lib/errors";
 import { dealQuery, isBrowser } from "~/lib/queries";
 import { useDealStream } from "~/lib/use-deal-stream";
@@ -38,22 +36,8 @@ export const Route = createFileRoute("/t/$dealId")({
 function DealPage() {
   const { dealId } = Route.useParams();
   const { data: me } = useMe();
-  if (!NanoId.safeParse(dealId).success) return <Missing />;
+  if (!NanoId.safeParse(dealId).success) return <UnavailablePanel />;
   return <DealScreen key={`${dealId}:${me?.user?.id ?? "visitor"}`} dealId={dealId} />;
-}
-
-function Missing() {
-  return (
-    <EmptyNotice
-      action={
-        <Link className={buttonStyles("primary")} to="/browse">
-          Browse open swaps
-        </Link>
-      }
-      body="The link may be wrong, or the listing was removed."
-      title="We couldn't find that deal"
-    />
-  );
 }
 
 function DealScreen({ dealId }: { dealId: string }) {
@@ -63,70 +47,47 @@ function DealScreen({ dealId }: { dealId: string }) {
   const search = Route.useSearch();
   const deal = query.data;
 
-  if (stream.closed) return <Missing />;
+  if (stream.closed) return <UnavailablePanel />;
   if (query.isPending)
     return (
-      <TaskLayout
-        pass={<Skeleton className="mx-auto h-[540px] w-full max-w-[458px] rounded-[28px]" />}
-        panel={
-          <div aria-busy className="flex flex-col gap-4">
-            <Skeleton className="h-10 w-64" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-14 w-full" />
-          </div>
-        }
-      />
+      <Page width="narrow" className="py-8">
+        <div aria-busy className="grid gap-5 md:grid-cols-2">
+          <Skeleton className="h-56 rounded-3xl" />
+          <Skeleton className="h-80 rounded-3xl" />
+        </div>
+      </Page>
     );
   if (!deal) {
     const failure = toApiFailure(query.error);
-    if (failure.code === "NOT_FOUND" || failure.code === "FORBIDDEN") return <Missing />;
+    if (failure.code === "NOT_FOUND" || failure.code === "FORBIDDEN") return <UnavailablePanel />;
     return (
-      <TaskLayout
-        pass={<Skeleton className="mx-auto h-[540px] w-full max-w-[458px] rounded-[28px]" />}
-        panel={<InlineError message={failure.message} onRetry={() => void query.refetch()} />}
-      />
+      <Page className="py-8">
+        <InlineError message={failure.message} onRetry={() => void query.refetch()} />
+      </Page>
     );
   }
-  const compact =
-    isTracking(deal.status) || isTerminal(deal.status) || deal.viewerRole === "seller";
   return (
-    <TaskLayout
-      artRight={compact}
-      compact={compact}
-      pass={
-        <Pass
-          kind={isTerminal(deal.status) ? "price" : "entry"}
-          priceCents={deal.money.priceCents}
-          ticket={deal.ticket}
-        />
-      }
-      panel={
-        <>
-          {compact ? (
-            <div className="mb-5 @min-[920px]/flow:hidden">
-              <TicketStub ticket={deal.ticket} />
-            </div>
-          ) : null}
-          <DealPanel
-            actions={actions}
-            deal={deal}
-            reconnecting={stream.reconnecting}
-            startInCheckout={search.checkout === "1"}
-          />
-        </>
-      }
-    />
+    <>
+      {deal.viewerRole !== "visitor" ? <SwapsContent /> : null}
+      <DealPanel
+        actions={actions}
+        deal={deal}
+        reconnecting={stream.reconnecting}
+        startInCheckout={search.checkout === "1"}
+        onRetry={() => void query.refetch()}
+      />
+    </>
   );
 }
-
 interface PanelProps {
+  onRetry: () => void;
   deal: DealViewT;
   actions: DealActions;
   reconnecting: boolean;
   startInCheckout: boolean;
 }
 
-function DealPanel({ deal, actions, reconnecting, startInCheckout }: PanelProps) {
+function DealPanel({ onRetry, deal, actions, reconnecting, startInCheckout }: PanelProps) {
   const participant = deal.viewerRole !== "visitor";
   const can = (action: DealViewT["actions"][number]) => deal.actions.includes(action);
   switch (deal.status) {
@@ -136,34 +97,19 @@ function DealPanel({ deal, actions, reconnecting, startInCheckout }: PanelProps)
       if (deal.viewerRole === "seller") return <SellerListedPanel actions={actions} deal={deal} />;
       if (can("fund"))
         return <OpenPanel deal={deal} fund={actions.fund} startInCheckout={startInCheckout} />;
-      if (deal.status === "reserved")
-        return <UnavailablePanel body="Try again in a moment." title="Someone is checking out" />;
-      return (
-        <UnavailablePanel
-          body="It may have been sold or removed."
-          title="This pass isn't available anymore"
-        />
-      );
+      if (deal.status === "reserved") return <UnavailablePanel deal={deal} onRetry={onRetry} />;
+      return <UnavailablePanel />;
     case "cancelled":
       return <CancelledPanel deal={deal} />;
     case "released":
-      return participant ? <ReleasedPanel deal={deal} /> : <Gone />;
+      return participant ? <ReleasedPanel deal={deal} /> : <UnavailablePanel />;
     case "refunded":
-      return participant ? <RefundedPanel deal={deal} /> : <Gone />;
+      return participant ? <RefundedPanel deal={deal} /> : <UnavailablePanel />;
     default:
       if (deal.viewerRole === "buyer")
         return <BuyerTracker actions={actions} deal={deal} reconnecting={reconnecting} />;
       if (deal.viewerRole === "seller")
         return <SellerTracker actions={actions} deal={deal} reconnecting={reconnecting} />;
-      return <Gone />;
+      return <UnavailablePanel />;
   }
-}
-
-function Gone() {
-  return (
-    <UnavailablePanel
-      body="It may have been sold or removed."
-      title="This pass isn't available anymore"
-    />
-  );
 }

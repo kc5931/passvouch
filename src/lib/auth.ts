@@ -3,6 +3,14 @@ import { createAuthClient } from "better-auth/client";
 import { useSyncExternalStore } from "react";
 
 import { clearPrivateQueries, healthQuery, keys, meQuery } from "~/lib/queries";
+import { DEMO_PERSONAS } from "~/shared/demo";
+
+export function useDemoViewer(): boolean {
+  const { data: health } = useHealth();
+  const { data: me } = useMe();
+  if (!me?.user) return Boolean(health?.demo && !health.social.length);
+  return Object.values(DEMO_PERSONAS).some((p) => p.email === me.user?.email);
+}
 
 export type Persona = "seller" | "buyer";
 

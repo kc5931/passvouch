@@ -32,6 +32,7 @@ export const isBrowser = typeof document !== "undefined";
 
 const Health = z.object({
   demo: z.boolean(),
+  timerProfile: z.enum(["standard", "demo"]),
   social: z.array(z.enum(["google", "apple"])).default([]),
 });
 export type HealthInfo = z.infer<typeof Health>;
@@ -63,6 +64,8 @@ export function publicDealsQuery(input: PublicListInput) {
     queryFn: ({ signal }) => api().deals.listPublic(input, { signal }),
     placeholderData: keepPreviousData,
     staleTime: 20_000,
+    refetchOnMount: "always",
+    refetchInterval: 20_000,
   });
 }
 

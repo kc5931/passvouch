@@ -107,7 +107,7 @@ export function getConfig(env: PassVouchEnv): AppConfig {
     timerProfile,
     timers: TIMER_PROFILES[timerProfile],
     demo,
-    publicAppUrl: env.PUBLIC_APP_URL ?? "http://localhost:3000",
+    publicAppUrl: env.PUBLIC_APP_URL ?? "https://passvouch.localhost",
     feeRecipient: env.FEE_RECIPIENT ? asAddress(env.FEE_RECIPIENT) : null,
   };
 }

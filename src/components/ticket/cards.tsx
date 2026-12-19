@@ -1,118 +1,247 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Ticket } from "lucide-react";
+import { ArrowRight, ChevronRight, LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 
-import { PressPrint } from "~/components/ticket/art";
-import { roleLabel, statusTag } from "~/lib/deal-copy";
-import { formatPrintDate, formatSeatLine, ticketProvider } from "~/lib/format";
+import { TicketPrint, ticketPalette } from "~/components/ticket/print";
+import { buttonStyles } from "~/components/ui/button";
+import { formatEventDate, formatSeatLine, ticketProvider, ticketSummaryLabel } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { cn } from "~/lib/utils";
 import type { DealSummaryT } from "~/shared/schemas";
 
-function CalendarDate({ iso }: { iso: string }) {
-  const [day, month, year] = formatPrintDate(iso).split(" ");
+type Ticket = DealSummaryT["ticket"];
+
+export const stripColors = {
+  flower: "bg-(--app-cream) text-(--app-carbon)",
+  sun: "bg-(--app-pistachio) text-(--app-peacock)",
+  star: "bg-(--app-sky) text-(--app-royal)",
+  wave: "bg-(--app-rose) text-(--app-carbon)",
+  orbit: "bg-(--app-pistachio) text-(--app-carbon)",
+};
+
+export function EventDate({ ticket }: { ticket: Ticket }) {
   return (
-    <time
-      dateTime={iso}
-      className="font-pv-mono flex flex-col items-center gap-0.5 text-xs leading-tight font-semibold"
-    >
-      <span className="text-pv-action">{month}</span>
-      <span className="font-pv-sans text-2xl leading-none font-extrabold tracking-[-0.04em] @min-[640px]:text-[30px]">
-        {Number(day)}
-      </span>
-      <span className="text-pv-muted">{year}</span>
+    <time dateTime={ticket.eventDate}>
+      {formatEventDate(ticket.eventDate).split(", ").slice(1).join(", ")}
     </time>
   );
 }
 
-export function ListingCard({
-  deal,
-  featured = false,
-  mine = false,
-}: {
-  deal: DealSummaryT;
-  featured?: boolean;
-  mine?: boolean;
-}) {
-  const { ticket, money } = deal;
+// The feed has no performance ID. A date alone cannot distinguish matinee and evening shows.
+const SHOW_TIME =
+  /\b(?:(?:0?[1-9]|1[0-2])(?::[0-5]\d)?\s*[ap]\.?m\.?|(?:[01]\d|2[0-3]):[0-5]\d)\b/i;
+
+function sameShow(a: Ticket, b: Ticket) {
   return (
-    <li className="@container">
+    Boolean(a.venue?.trim()) &&
+    a.provider === b.provider &&
+    a.venue === b.venue &&
+    a.eventDate === b.eventDate &&
+    a.eventName === b.eventName &&
+    SHOW_TIME.test(a.eventName)
+  );
+}
+
+function groupSeats(items: DealSummaryT[]) {
+  const groups: { first: DealSummaryT; seats: DealSummaryT[] }[] = [];
+  for (const deal of items) {
+    const previous = groups.at(-1);
+    if (previous && sameShow(previous.first.ticket, deal.ticket)) previous.seats.push(deal);
+    else groups.push({ first: deal, seats: [deal] });
+  }
+  return groups;
+}
+
+function SeatRow({ deal, multiple }: { deal: DealSummaryT; multiple: boolean }) {
+  const { ticket, money } = deal;
+  const price = formatDollars(money.priceCents);
+  return (
+    <li className="border-current/20 not-first:border-t">
       <Link
-        params={{ dealId: deal.id }}
-        to="/t/$dealId"
         className={cn(
-          "pv-focus group grid items-center gap-x-3 gap-y-2 py-5 border-pv-line grid-cols-[42px_66px_minmax(0,1fr)] hover:bg-pv-ink/[0.025] @min-[640px]:gap-x-5",
-          featured
-            ? "rounded-pv-pass border bg-pv-white p-3 @min-[640px]:p-[18px] @min-[640px]:grid-cols-[40%_58px_minmax(0,1fr)] @min-[640px]:grid-rows-[1fr_auto]"
-            : "border-b @min-[640px]:grid-cols-[58px_134px_minmax(0,1fr)_auto_auto]",
+          "pv-focus pv-press grid min-h-[49px] grid-cols-[1.21fr_1fr_1fr_auto_auto] items-center gap-[5px] py-2 text-sm hover:bg-black/5 focus-visible:-outline-offset-2 @min-[620px]:grid-cols-[repeat(3,minmax(0,1fr))_108px_auto] @min-[620px]:gap-2.5",
+          multiple ? "@min-[620px]:min-h-[82px]" : "@min-[620px]:min-h-[104px]",
         )}
+        to="/t/$dealId"
+        params={{ dealId: deal.id }}
+        aria-label={`${ticketSummaryLabel(ticket)} ${ticketProvider(ticket.provider)}, ${price}`}
       >
-        <CalendarDate iso={ticket.eventDate} />
-        <div
-          className={cn(
-            "h-[73px] overflow-hidden rounded-[10px]",
-            featured
-              ? "@min-[640px]:order-first @min-[640px]:row-span-2 @min-[640px]:min-h-[232px] @min-[640px]:h-full"
-              : "@min-[640px]:h-[94px]",
-          )}
-        >
-          <PressPrint ticket={ticket} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
-          <h3
-            className={cn(
-              "font-[750] leading-[1.18] tracking-[-0.035em] text-[17px] @min-[640px]:text-[22px]",
-              featured && "@min-[740px]:text-[26px]",
-            )}
-          >
-            {ticket.eventName}
-          </h3>
-          {ticket.venue ? (
-            <p className="text-pv-muted text-pv-small @min-[640px]:text-pv-note">{ticket.venue}</p>
-          ) : null}
-          <p className="text-pv-small @min-[640px]:text-pv-note font-semibold @min-[640px]:mt-1">
-            {formatSeatLine(ticket)}
-          </p>
-        </div>
-        <div
-          className={cn(
-            "col-span-full flex flex-wrap gap-x-3 gap-y-1 items-center justify-end text-pv-small font-semibold",
-            featured
-              ? "border-t border-pv-line pt-3 @min-[640px]:col-start-2 @min-[640px]:col-end-4"
-              : "@min-[640px]:col-auto @min-[640px]:flex-col-reverse @min-[640px]:items-end",
-          )}
-        >
+        {(["section", "row", "seat"] as const).map((field) => (
           <span
-            className={cn(
-              "flex items-center gap-1.5 text-pv-muted me-auto",
-              !featured && "@min-[640px]:me-0",
-            )}
+            key={field}
+            className="min-w-0 leading-tight [overflow-wrap:anywhere] @min-[620px]:grid @min-[620px]:gap-0.5 @min-[620px]:font-medium"
           >
-            {mine ? (
-              `${roleLabel(deal.status, deal.viewerRole)} / ${statusTag(deal.status, deal.viewerRole)}`
-            ) : (
-              <>
-                <Ticket aria-hidden className="size-4" />
-                {ticketProvider(ticket.provider)}
-              </>
-            )}
+            <span className="capitalize">
+              {field === "section" ? (
+                <>
+                  Sec<span className="hidden @min-[620px]:inline">tion</span>
+                </>
+              ) : (
+                field
+              )}
+            </span>{" "}
+            <b className="text-base leading-tight @min-[620px]:text-[22px]">{ticket[field]}</b>
           </span>
-          <strong
-            className={cn(
-              "text-xl leading-tight font-extrabold tracking-[-0.035em] @min-[640px]:text-[25px]",
-              featured && "@min-[640px]:text-[32px]",
-            )}
-          >
-            {formatDollars(money.priceCents)}
-          </strong>
-          <ChevronRight
-            aria-hidden
-            className={cn("size-4 text-pv-muted", !featured && "@min-[640px]:hidden")}
-          />
-        </div>
-        {!featured ? (
-          <ChevronRight aria-hidden className="text-pv-muted hidden size-5 @min-[640px]:block" />
-        ) : null}
+        ))}
+        <strong className="min-w-[54px] text-end text-[19px] leading-tight tracking-[-0.035em] @min-[620px]:text-[26px]">
+          {price}
+        </strong>
+        <ChevronRight aria-hidden className="size-[18px] @min-[620px]:size-[21px]" />
       </Link>
     </li>
+  );
+}
+
+export function BrowseCards({ items }: { items: DealSummaryT[] }) {
+  return (
+    <ul className="@container grid gap-3 md:gap-3.5">
+      {groupSeats(items).map(({ first, seats }) => {
+        const { ticket } = first;
+        const palette = ticketPalette(ticket.eventName);
+        return (
+          <li
+            key={first.id}
+            className={cn(
+              "grid overflow-clip rounded-[19px] shadow-[0_1px_2px_#0000000c,0_4px_11px_#0000000a] @min-[620px]:grid-cols-[42.45%_1fr]",
+              stripColors[palette.variant],
+            )}
+          >
+            <div
+              className={cn(
+                "relative grid content-center overflow-hidden py-2.5 ps-4 pe-[25%] @min-[620px]:py-[15px] @min-[620px]:ps-[22px] @min-[620px]:pe-[32%]",
+                palette.background,
+                palette.foreground,
+              )}
+            >
+              <TicketPrint
+                title={ticket.eventName}
+                className={cn(
+                  "absolute top-1/2 -right-[13px] size-[98px] max-w-[27%] -translate-y-1/2 @min-[620px]:-right-4 @min-[620px]:max-w-[35%]",
+                  seats.length > 1 ? "@min-[620px]:size-[174px]" : "@min-[620px]:size-[139px]",
+                )}
+              />
+              <div className="relative text-sm leading-[1.25] font-[550] [overflow-wrap:anywhere] @min-[620px]:text-[15px]">
+                <h2 className="text-xl leading-[1.25] font-bold tracking-[-0.032em] @min-[620px]:text-[23px]">
+                  {ticket.eventName}
+                </h2>
+                <p className="mt-0.5 font-semibold @min-[620px]:mt-[5px]">
+                  <EventDate ticket={ticket} /> / {ticketProvider(ticket.provider)}
+                </p>
+                {ticket.venue ? <p className="mt-px @min-[620px]:mt-0.5">{ticket.venue}</p> : null}
+              </div>
+            </div>
+            <ul className="grid content-stretch px-4 @min-[620px]:ps-[30px] @min-[620px]:pe-6">
+              {seats.map((deal) => (
+                <SeatRow key={deal.id} deal={deal} multiple={seats.length > 1} />
+              ))}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BuyerNotes({ demo }: { demo: boolean }) {
+  const notes = [
+    {
+      Icon: MailCheck,
+      title: demo ? "Demo ticket" : "Verified receipts",
+      text: demo
+        ? "This sample ticket is for practice."
+        : "We check each seller’s original ticket receipt.",
+    },
+    { Icon: ShieldCheck, title: "No buyer fees", text: "The price you see is the total you pay." },
+    {
+      Icon: LockKeyhole,
+      title: "Payment on hold",
+      text: "Check the seat in the ticket app before accepting.",
+    },
+  ];
+  return (
+    <aside className="hidden content-start gap-[23px] @min-[840px]:grid">
+      <h2 className="text-[21px] font-bold tracking-[-0.032em]">How buying works</h2>
+      {notes.map(({ Icon, title, text }) => (
+        <div className="flex items-start gap-[13px]" key={title}>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-(--app-glass) text-(--app-lilac)">
+            <Icon aria-hidden className="size-[22px]" />
+          </span>
+          <div>
+            <h3 className="text-lg font-bold">{title}</h3>
+            <p className="text-pv-muted mt-1 leading-snug">{text}</p>
+          </div>
+        </div>
+      ))}
+    </aside>
+  );
+}
+
+export function SingleSeat({ deal }: { deal: DealSummaryT }) {
+  const { ticket, money } = deal;
+  const palette = ticketPalette(ticket.eventName);
+  const price = formatDollars(money.priceCents);
+  return (
+    <div className="grid gap-[6%] @min-[840px]:grid-cols-[61.57%_1fr]">
+      <article className="overflow-clip rounded-[21px] shadow-[0_1px_2px_#0000000c,0_4px_11px_#0000000a]">
+        <div
+          className={cn(
+            "relative overflow-hidden p-[18px] md:px-[29px] md:py-[25px]",
+            palette.background,
+            palette.foreground,
+          )}
+        >
+          <TicketPrint
+            title={ticket.eventName}
+            className="absolute top-1/2 -right-[22px] size-[141px] max-w-[39%] -translate-y-1/2 md:size-[211px] md:max-w-[34%]"
+          />
+          <div className="relative w-[69%] [overflow-wrap:anywhere]">
+            <p className="mb-3.5 text-sm font-semibold md:mb-6 md:text-base">
+              {ticketProvider(ticket.provider)}
+            </p>
+            <h2 className="text-2xl leading-tight font-bold tracking-[-0.032em] md:text-[31px]">
+              {ticket.eventName}
+            </h2>
+            <p className="mt-[5px] text-[15px] leading-[1.4] font-[550] md:text-base">
+              <time dateTime={ticket.eventDate}>{formatEventDate(ticket.eventDate)}</time>
+              {ticket.venue ? (
+                <>
+                  <span className="hidden md:inline"> / </span>
+                  <span className="block md:inline">{ticket.venue}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </div>
+        <div className="border-pv-line grid gap-[17px] rounded-b-[21px] border border-t-0 p-[18px] md:gap-[23px] md:px-[29px] md:py-[25px]">
+          <dl className="divide-pv-line grid grid-cols-3 divide-x rounded-[13px] bg-(--app-soft) py-[13px] text-center md:bg-(--app-glass)">
+            {(["section", "row", "seat"] as const).map((field) => (
+              <div key={field} className="px-1.5">
+                <dt className="text-pv-muted text-xs font-semibold tracking-[0.06em] uppercase">
+                  {field}
+                </dt>
+                <dd className="mt-1 text-[25px] leading-none font-bold tracking-tight [overflow-wrap:anywhere]">
+                  {ticket[field]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[17px] font-bold tracking-tight md:text-xl">Total for 1 seat</p>
+              <p className="text-pv-muted text-sm">No buyer fees</p>
+            </div>
+            <strong className="text-[28px] tracking-[-0.035em] md:text-[32px]">{price}</strong>
+          </div>
+          <Link
+            className={buttonStyles()}
+            to="/t/$dealId"
+            params={{ dealId: deal.id }}
+            aria-label={`View ticket, ${formatSeatLine(ticket)}, ${price}`}
+          >
+            View ticket <ArrowRight aria-hidden className="size-[19px]" />
+          </Link>
+        </div>
+      </article>
+      <BuyerNotes demo={ticket.provider === "demo"} />
+    </div>
   );
 }

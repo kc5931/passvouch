@@ -55,18 +55,13 @@ describe("Box Office ticket art", () => {
 });
 
 describe("Box Office rendered copy", () => {
-  it("keeps buyer and combined savings distinct and aligns every amount to cents", () => {
+  it("shows buyer and seller totals separately from the hypothetical comparison", () => {
     const html = renderToStaticMarkup(createElement(PriceComparison));
     const copy = html.replaceAll(/<[^>]+>/g, " ");
-    expect(copy).toMatch(/Estimated buyer savings\s+\$96\.00/);
-    expect(copy).toMatch(/Combined fee savings\s+\$92\.80/);
-    expect(copy.match(/\$[\d]+\.\d\d/g)).toEqual([
-      "$416.00",
-      "$320.00",
-      "$96.00",
-      "$3.20",
-      "$92.80",
-    ]);
+    expect(copy).toMatch(/Buyer fee\s+\$0\s+Buyer pays\s+\$320\s/);
+    expect(copy).toMatch(/Seller fee \(1%\)\s+\$3\.20\s+Seller gets\s+\$316\.80/);
+    expect(copy).toMatch(/hypothetical 30% buyer fee.*\$416/);
+    expect(copy).toMatch(/Buyer would save\s+\$96\s+Combined fee difference\s+\$92\.80/);
   });
   it("identifies a demo receipt without implying a provider endorsement or repeating the quantity", () => {
     const html = renderToStaticMarkup(

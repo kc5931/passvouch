@@ -17,17 +17,16 @@ export type ButtonVariant =
 const VARIANTS: Record<ButtonVariant, string> = {
   caution: "min-h-11 px-4 bg-pv-peach text-pv-action font-bold text-pv-note hover:brightness-95",
   primary:
-    "min-h-[54px] px-[22px] bg-pv-action text-pv-on-action text-[17px] md:text-[18px] font-bold tracking-[-0.025em] shadow-sm hover:brightness-[1.06]",
+    "min-h-[48px] px-5 bg-pv-ink text-pv-paper md:bg-pv-action md:text-pv-on-action text-base md:text-[17px] font-bold tracking-[-0.025em] shadow-sm hover:brightness-[1.06]",
   secondary:
-    "min-h-[54px] px-[22px] border-[1.5px] border-pv-edge bg-transparent text-pv-ink text-[17px] md:text-[18px] font-bold tracking-[-0.025em] hover:bg-pv-ink/5",
+    "min-h-[48px] px-5 border border-pv-edge bg-transparent text-pv-ink text-base md:text-[17px] font-bold tracking-[-0.025em] hover:bg-pv-ink/5",
   quiet:
     "min-h-11 px-2 text-pv-muted text-pv-note font-semibold underline underline-offset-4 decoration-pv-edge hover:text-pv-ink",
   link: "min-h-11 px-1 text-pv-ink text-pv-note font-semibold hover:text-pv-action",
   capsule:
     "h-11 rounded-pv-round px-5 bg-pv-ink text-pv-paper text-pv-note font-bold tracking-[-0.015em] hover:opacity-90",
-  peach:
-    "min-h-[54px] px-[22px] bg-pv-peach text-pv-ink text-pv-body font-bold hover:brightness-[0.98]",
-  mint: "min-h-[54px] px-[22px] bg-pv-mint text-pv-ink text-pv-body font-bold hover:brightness-[0.98]",
+  peach: "min-h-[48px] px-5 bg-pv-peach text-pv-ink text-pv-body font-bold hover:brightness-[0.98]",
+  mint: "min-h-[48px] px-5 bg-pv-mint text-pv-ink text-pv-body font-bold hover:brightness-[0.98]",
 };
 
 const BASE =
@@ -63,12 +62,12 @@ export function Button({
     <BaseButton
       {...props}
       aria-busy={busy || undefined}
-      aria-disabled={busy || undefined}
+      aria-disabled={busy || disabled || undefined}
       className={buttonStyles(variant, cn(busy && "cursor-progress", className))}
-      disabled={disabled}
+      disabled={busy || disabled}
       focusableWhenDisabled
       onClick={(event) => {
-        if (busy) return;
+        if (busy || disabled) return;
         onClick?.(event);
       }}
     >

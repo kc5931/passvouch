@@ -1,24 +1,22 @@
 import { cn } from "~/lib/utils";
 
-/** The ticket-with-check mark in poppy red. */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg aria-hidden className={cn("size-[26px]", className)} fill="none" viewBox="0 0 32 28">
-      <path
-        d="M4.2 5.6 27.8 2.4c.9-.1 1.7.5 1.8 1.4l.5 4a3 3 0 0 0 .1 5.9l.5 4.1c.1.9-.5 1.7-1.4 1.8L4.3 22.6c-.9.1-1.7-.5-1.8-1.4l-.5-4a3 3 0 0 0-.1-5.9L1.4 7.4c-.1-.9.5-1.7 1.4-1.8Z"
-        fill="var(--bo-flash)"
-      />
-      <path
-        d="m10 13.6 4.1 4.3 8-9.1"
-        stroke="#fff"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="3"
-      />
+    <svg
+      aria-hidden
+      className={cn("size-[26px]", className)}
+      viewBox="0 0 44 38"
+      fill="currentColor"
+    >
+      <g transform="rotate(-14 22 19)">
+        <path
+          fillRule="evenodd"
+          d="M2 9q0-4 4-4h32q4 0 4 4v6a4 4 0 0 0 0 8v6q0 4-4 4H6q-4 0-4-4v-6a4 4 0 0 0 0-8ZM12 20a2.2 2.2 0 0 1 3-3l4.2 4.4 9.8-9.5a2.2 2.2 0 0 1 3 3.2L20.8 26a2.2 2.2 0 0 1-3.2 0Z"
+        />
+      </g>
     </svg>
   );
 }
-
 /** Outlined ticket glyph used on empty states and sign-in. */
 export function TicketGlyph({ className }: { className?: string }) {
   return (

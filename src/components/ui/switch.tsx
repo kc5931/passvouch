@@ -8,6 +8,7 @@ interface LabeledSwitchProps {
   label: string;
   description: ReactNode;
   checked: boolean;
+  disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
   className?: string;
 }
@@ -17,14 +18,15 @@ export function LabeledSwitch({
   label,
   description,
   checked,
+  disabled,
   onCheckedChange,
   className,
 }: LabeledSwitchProps) {
   const labelId = useId();
   const descriptionId = useId();
   return (
-    <div className={cn("flex items-start justify-between gap-4", className)}>
-      <div className="flex min-w-0 flex-col gap-1">
+    <div className={cn("flex items-center justify-between gap-4", className)}>
+      <div className="flex min-w-0 flex-col gap-0.5">
         <span id={labelId} className="text-pv-body font-bold tracking-[-0.02em]">
           {label}
         </span>
@@ -36,10 +38,11 @@ export function LabeledSwitch({
         aria-describedby={descriptionId}
         aria-labelledby={labelId}
         checked={checked}
-        className="pv-focus pv-hit pv-press rounded-pv-round bg-pv-edge data-[checked]:bg-pv-fern relative mt-1 inline-flex h-8 w-14 shrink-0 items-center p-1 transition-colors duration-150"
+        disabled={disabled}
+        className="pv-focus pv-hit pv-press rounded-pv-round bg-pv-muted data-[checked]:bg-pv-fern relative inline-flex h-7 w-[46px] shrink-0 items-center p-[3px] transition-colors duration-150"
         onCheckedChange={onCheckedChange}
       >
-        <BaseSwitch.Thumb className="bg-pv-white ease-pv-out data-[checked]:bg-pv-on-fern block size-6 rounded-full shadow-sm transition-transform duration-150 data-[checked]:translate-x-6 motion-reduce:transition-none" />
+        <BaseSwitch.Thumb className="ease-pv-out block size-[22px] rounded-full bg-white shadow-sm transition-transform duration-150 data-[checked]:translate-x-[18px] motion-reduce:transition-none" />
       </BaseSwitch.Root>
     </div>
   );

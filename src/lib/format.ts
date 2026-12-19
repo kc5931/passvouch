@@ -48,7 +48,7 @@ export function ticketProvider(provider: Ticket["provider"]): string {
 }
 
 /** `9:42 PM EST`, plus the date when the instant is not today. */
-export function formatDeadline(iso: string, nowMs: number): string {
+export function formatDeadline(iso: string, nowMs: number, seconds = false): string {
   const instant = Temporal.Instant.from(iso);
   const zone = Temporal.Now.timeZoneId();
   const zoned = instant.toZonedDateTimeISO(zone);
@@ -59,6 +59,7 @@ export function formatDeadline(iso: string, nowMs: number): string {
   const time = zoned.toLocaleString("en-US", {
     hour: "numeric",
     minute: "2-digit",
+    ...(seconds ? { second: "2-digit" as const } : {}),
     ...(sameDay ? {} : { month: "short", day: "numeric" }),
     timeZoneName: "short",
   });

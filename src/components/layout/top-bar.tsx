@@ -1,105 +1,128 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Menu as MenuIcon } from "lucide-react";
-import { useState } from "react";
+import { Plus, Search, Tickets, UserRound } from "lucide-react";
 
-import { buttonStyles } from "~/components/ui/button";
-import { Modal } from "~/components/ui/dialog";
+import { HomeHelpLinks } from "~/components/home/help";
 import { LogoMark } from "~/components/ui/icons";
-import { useMe } from "~/lib/auth";
-import { cn } from "~/lib/utils";
+import { safeNext, useMe, useDemoViewer } from "~/lib/auth";
 
-const LINK =
-  "pv-focus pv-hit relative inline-flex min-h-11 items-center px-1 text-pv-note font-semibold tracking-[-0.015em] text-pv-ink hover:text-pv-action aria-[current=page]:text-pv-action aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8";
+const tabs = [
+  { to: "/swaps", label: "My swaps", Icon: Tickets },
+  { to: "/browse", label: "Browse", Icon: Search },
+  { to: "/create", label: "Sell", Icon: Plus },
+  { to: "/account", label: "Account", Icon: UserRound },
+] as const;
 
-function NavLinks({ itemClassName, onSelect }: { itemClassName?: string; onSelect?: () => void }) {
-  return (
-    <>
-      <Link className={cn(LINK, itemClassName)} onClick={onSelect} to="/browse">
-        Open Swaps
-      </Link>
-      <Link className={cn(LINK, itemClassName)} onClick={onSelect} to="/create">
-        Sell a ticket
-      </Link>
-      <Link className={cn(LINK, itemClassName)} onClick={onSelect} to="/swaps">
-        My Swaps
-      </Link>
-    </>
-  );
-}
-
-function MobileMenu() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        aria-label="Menu"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className="pv-focus pv-press rounded-pv-control hover:bg-pv-ink/5 inline-flex size-11 items-center justify-center md:hidden"
-        onClick={() => setOpen(true)}
-        type="button"
-      >
-        <MenuIcon aria-hidden className="size-6" />
-      </button>
-      <Modal title="Menu" open={open} onOpenChange={setOpen}>
-        <nav aria-label="Main" className="flex flex-col gap-1">
-          <NavLinks itemClassName="text-pv-body" onSelect={() => setOpen(false)} />
-        </nav>
-      </Modal>
-    </>
-  );
-}
-
-function AccountCapsule() {
+export function BottomBar() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
   const { data } = useMe();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const search = useRouterState({ select: (state) => state.location.searchStr });
-  if (pathname === "/sign-in") return null;
-  if (data?.user)
-    return (
-      <Link
-        className={buttonStyles(
-          "capsule",
-          cn(
-            "max-sm:px-3",
-            pathname === "/account" && "ring-pv-action ring-offset-pv-paper ring-2 ring-offset-2",
-          ),
-        )}
-        to="/account"
-      >
-        Account
-      </Link>
-    );
+  if (!(path === "/" && data?.user) && !tabs.some((tab) => tab.to === path)) return null;
   return (
-    <Link
-      className={buttonStyles("capsule", "max-sm:px-3")}
-      search={{ next: `${pathname}${search}` }}
-      to="/sign-in"
-    >
-      Sign in
-    </Link>
+    <div className="pb-safe md:hidden">
+      <div aria-hidden className="h-[69px]" />
+      <nav
+        aria-label="Main"
+        className="pb-safe bg-pv-paper border-pv-line fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t md:hidden"
+      >
+        {tabs.map(({ to, label, Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className="pv-focus pv-press text-pv-muted aria-[current=page]:text-pv-ink flex h-[68px] flex-col items-center justify-center gap-1 text-xs font-semibold aria-[current=page]:font-bold"
+          >
+            <Icon className="size-[21px]" aria-hidden />
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
 
 export function TopBar() {
+  const { data } = useMe();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.searchStr });
+  const next = useRouterState({ select: (s) => safeNext(s.location.search.next) });
+  const ticket = next.startsWith("/t/") ? next.split("?")[0] : undefined;
+  const demo = useDemoViewer();
+  const home = path === "/" && !data?.user;
+  const auth = path === "/sign-in";
   return (
-    <header className="pt-safe border-pv-line border-b">
-      <div className="mx-auto flex h-[66px] w-full max-w-[1208px] items-center justify-between gap-3 px-5 md:h-[80px] md:px-6">
+    <header className="pt-safe md:bg-(--wallet-backdrop) md:text-(--wallet-nav)">
+      <div className="mx-auto flex h-[68px] w-full max-w-[1120px] items-center justify-between gap-3 px-[18px] md:h-20 md:px-6">
         <Link
-          aria-label="PassVouch home"
-          className="pv-focus pv-hit rounded-pv-control inline-flex items-center gap-[9px] text-[22px] font-extrabold tracking-[-0.05em] md:text-[24px]"
           to="/"
+          aria-label="PassVouch home"
+          className="pv-focus pv-hit inline-flex items-center gap-1.5 text-[21px] font-[780] tracking-[-0.065em] md:text-[24px]"
         >
-          <LogoMark className="size-[26px] md:size-7" />
+          <LogoMark className="h-[29px] w-[33px] md:w-9 md:text-(--wallet-sale)" />
           PassVouch
+          {demo ? (
+            <span className="bg-pv-recess text-pv-ink rounded-md px-1.5 py-1 text-xs font-semibold tracking-normal md:bg-(--wallet-headerbutton) md:text-white">
+              Demo
+            </span>
+          ) : null}
         </Link>
-        <div className="flex items-center gap-1 md:ms-10 md:flex-1 md:gap-8">
-          <nav aria-label="Main" className="hidden items-center gap-6 md:me-auto md:flex">
-            <NavLinks />
-          </nav>
-          <AccountCapsule />
-          <MobileMenu />
-        </div>
+        <nav
+          aria-label="Header"
+          className="flex items-center gap-6 text-[15px] font-semibold tracking-[-0.02em] md:gap-7 md:text-base"
+        >
+          {auth ? (
+            ticket ? (
+              <a className="pv-focus pv-hit" href={ticket}>
+                Back to ticket
+              </a>
+            ) : (
+              <Link className="pv-focus pv-hit" to="/browse">
+                Browse tickets
+              </Link>
+            )
+          ) : (
+            <>
+              {home ? (
+                <HomeHelpLinks />
+              ) : (
+                <div className="hidden items-center gap-7 md:flex">
+                  {tabs.slice(0, 2).map(({ to, label }) => (
+                    <Link
+                      className="pv-focus pv-hit text-(--wallet-subdued) hover:text-white aria-[current=page]:font-bold aria-[current=page]:text-white"
+                      key={to}
+                      to={to}
+                    >
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link
+                className="pv-focus pv-press hidden h-11 items-center gap-2 rounded-xl bg-(--wallet-sale) px-4 font-bold text-[#181636] hover:brightness-95 md:inline-flex"
+                to="/create"
+              >
+                <Plus aria-hidden className="size-5" />
+                Sell a ticket
+              </Link>
+              {data?.user ? (
+                path !== "/account" && (
+                  <Link
+                    aria-label="Account"
+                    className="pv-focus pv-hit pv-press bg-pv-recess grid size-9 place-items-center rounded-[10px] md:size-11 md:bg-(--wallet-headerbutton)"
+                    to="/account"
+                  >
+                    <UserRound aria-hidden className="size-5" />
+                  </Link>
+                )
+              ) : (
+                <Link
+                  className="pv-focus pv-hit font-bold"
+                  search={path === "/" ? {} : { next: path + search }}
+                  to="/sign-in"
+                >
+                  Sign in
+                </Link>
+              )}
+            </>
+          )}
+        </nav>
       </div>
     </header>
   );

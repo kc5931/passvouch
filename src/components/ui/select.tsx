@@ -1,5 +1,5 @@
 import { Select } from "@base-ui/react/select";
-import { Check, ChevronDown, ListFilter } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 
@@ -36,11 +36,10 @@ export function SortSelect<T extends string>({
       <Select.Trigger
         aria-label={label}
         className={cn(
-          "pv-focus pv-press pv-hit inline-flex min-h-11 items-center gap-3 rounded-pv-control px-2 text-pv-body font-semibold tracking-[-0.02em] text-pv-ink",
+          "pv-focus pv-press pv-hit inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-[10px] border border-pv-line bg-pv-white px-3 text-sm font-semibold tracking-[-0.02em] text-pv-ink",
           className,
         )}
       >
-        <ListFilter aria-hidden className="text-pv-muted size-5" />
         <Select.Value />
         <Select.Icon>
           <ChevronDown aria-hidden className="size-4" />
@@ -53,7 +52,7 @@ export function SortSelect<T extends string>({
               {options.map((option) => (
                 <Select.Item
                   key={option.value}
-                  className="text-pv-note data-[highlighted]:bg-pv-peach flex min-h-11 cursor-pointer items-center justify-between gap-6 rounded-[10px] px-3 font-semibold outline-none"
+                  className="text-pv-note flex min-h-11 cursor-pointer items-center justify-between gap-6 rounded-[10px] px-3 font-semibold outline-none data-[highlighted]:bg-(--app-soft)"
                   value={option.value}
                 >
                   <Select.ItemText>{option.label}</Select.ItemText>
