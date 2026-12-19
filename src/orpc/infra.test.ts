@@ -1,7 +1,7 @@
 // stream chunks must be read in order
 /* oxlint-disable eslint/no-await-in-loop */
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { schema } from "../db";
@@ -10,7 +10,7 @@ import { buildFixtureSet } from "../lib/zkemail/fixtures";
 import type { FixtureSet } from "../lib/zkemail/fixtures";
 import { applyEscrowEvents } from "../server/deals/events";
 import { runIndexer } from "../server/deals/keeper";
-import { LocalDealNotifier } from "../server/deals/notify";
+import { getDealHub, LocalDealNotifier } from "../server/deals/notify";
 import { createDealStream } from "../server/deals/stream";
 import { ConfigError, getConfig } from "../server/env";
 import { buildOpenApiDocument } from "./openapi";
@@ -91,6 +91,12 @@ describe("applyEscrowEvents", () => {
 });
 
 describe("deal stream", () => {
+  it("requests Western North America for each new deal hub", () => {
+    const getByName = vi.fn<DurableObjectNamespace["getByName"]>();
+    getDealHub({ getByName }, "first-deal");
+    expect(getByName).toHaveBeenCalledWith("first-deal", { locationHint: "wnam" });
+  });
+
   it("opens with a retry hint and a snapshot when no cursor is given", async () => {
     const backend = await createBackend(fixtures);
     const { deal } = await listedDeal(backend);

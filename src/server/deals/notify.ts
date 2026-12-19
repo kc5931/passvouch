@@ -52,11 +52,15 @@ export function getLocalNotifier(): LocalDealNotifier {
 
 export const HUB_ORIGIN = "https://deal-hub.internal";
 
+export function getDealHub(namespace: Pick<DurableObjectNamespace, "getByName">, dealId: string) {
+  return namespace.getByName(dealId, { locationHint: "wnam" });
+}
+
 class DurableObjectPublisher implements DealPublisher {
   constructor(private readonly namespace: DurableObjectNamespace) {}
 
   async publish(dealId: string, seq: number): Promise<void> {
-    const stub = this.namespace.get(this.namespace.idFromName(dealId));
+    const stub = getDealHub(this.namespace, dealId);
     await stub
       .fetch(`${HUB_ORIGIN}/publish`, {
         method: "POST",

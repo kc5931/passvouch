@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getDb } from "../../../db";
 import { sessionUserOf } from "../../../orpc/context";
 import { VIEWER_HEADER } from "../../../server/deals/hub";
-import { HUB_ORIGIN, getLocalNotifier } from "../../../server/deals/notify";
+import { HUB_ORIGIN, getDealHub, getLocalNotifier } from "../../../server/deals/notify";
 import { createDealStream, sseResponse } from "../../../server/deals/stream";
 import { getEnv } from "../../../server/env";
 import { createServices } from "../../../server/services";
@@ -27,7 +27,7 @@ async function serve({
   const url = new URL(request.url);
   const viewer = (await sessionUserOf(env, request.headers))?.id ?? null;
   if (env.DEAL_HUB) {
-    const stub = env.DEAL_HUB.get(env.DEAL_HUB.idFromName(params.id));
+    const stub = getDealHub(env.DEAL_HUB, params.id);
     const headers = new Headers({ [VIEWER_HEADER]: viewer ?? "" });
     const lastEventId = request.headers.get("last-event-id");
     if (lastEventId) headers.set("last-event-id", lastEventId);
