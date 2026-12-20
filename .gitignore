@@ -16,3 +16,5 @@ contracts/out/
 contracts/cache/
 contracts/broadcast/
 contracts/lib/
+
+.DS_Store
