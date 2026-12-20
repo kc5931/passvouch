@@ -2,10 +2,9 @@
 import { keccak256 } from "viem";
 
 /**
- * Byte-level canonicalization frozen in `docs/ARCHITECTURE_SPEC.md` §5.2. Every function operates
- * on UTF-8 bytes (never JS code points) so the Solidity port (`CanonicalTicket.sol`) is
- * byte-identical. Hash preimages follow §1.5 and are checked against
- * `contracts/test/vectors/canonical.json`.
+ * Byte-level canonicalization for ticket commitments. Every function operates on UTF-8 bytes (never
+ * JS code points) so the Solidity port (`CanonicalTicket.sol`) is byte-identical. Hash preimages
+ * follow §1.5 and are checked against `contracts/test/vectors/canonical.json`.
  */
 
 export type Hex = `0x${string}`;

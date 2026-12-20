@@ -1,6 +1,10 @@
 # PassVouch
 
-Fan-to-fan Ticketmaster/AXS ticket escrow. Read `BLUEPRINT.md` first for the protocol and stage plan.
+PassVouch holds the money in escrow while two fans transfer a ticket. Read `BLUEPRINT.md` first for the protocol and stage plan.
+
+## Documentation
+
+Write in the first person singular when referring to the author. Distinguish the simulator, the Base Sepolia deployment and the proposed mainnet system.
 
 ## Commands
 
@@ -24,7 +28,7 @@ Fan-to-fan Ticketmaster/AXS ticket escrow. Read `BLUEPRINT.md` first for the pro
 
 ## zkEmail harness (`src/lib/zkemail/`)
 
-- `dkim.ts`: RFC 6376 RSA-SHA256 verifier on Web Crypto, static and Cloudflare DoH key resolvers. Only header instances covered by `h=` (bottom-most per name) are trusted, via `DkimResult.signed`. Rejects `l=`, unsigned `From`, misaligned `d=`.
+- `dkim.ts`: RFC 6376 RSA-SHA256 verifier on Web Crypto, static and Cloudflare DoH key resolvers. Trust only the selected header fields covered by `h=` (bottom-most per name) in `DkimResult.signed`. Rejects `l=`, unsigned `From`, misaligned `d=`.
 - `parsers.ts` (+ `normalize.ts`, `hashes.ts`): provider detection, receipt/claim/dispute extractors, keccak256 nullifiers. Email layouts are assumptions modelled on public templates. Retune the `TEMPLATES` regexes (and `blueprints.ts` to match) once real `.eml` samples exist.
 - `verifier.ts`: orchestration plus policy checks (event, lock time, buyer email).
 - `blueprints.ts`: `@zk-email/sdk` blueprint definitions and lazy hosted-prover adapter. The SDK is ~116 MB and not Workers-safe, so never import it statically. `initZkEmailSdk` must receive an options object (`{}`), else `createBlueprint` throws.

@@ -18,3 +18,5 @@ contracts/broadcast/
 contracts/lib/
 
 .DS_Store
+
+/docs/

@@ -1,9 +1,6 @@
 import { parseAbi } from "viem";
 
-/**
- * Frozen ABI. Verifier errors are included so viem decodes
- * bubbled reverts.
- */
+/** Frozen ABI. Verifier errors are included so viem decodes bubbled reverts. */
 export const passVouchEscrowAbi = parseAbi([
   "struct TimerConfig { uint64 transferWindow; uint64 inspectWindow; uint64 challengeWindow; uint64 settlementGrace; uint64 maxClockSkew; }",
   "struct Deal { address seller; address buyer; uint128 amount; uint128 fee; uint8 provider; uint8 state; uint8 reason; uint32 eventDay; uint64 openedAt; uint64 fundedAt; uint64 transferWindowEndsAt; uint64 transferMarkedAt; uint64 inspectWindowEndsAt; uint64 claimInitiatedAt; uint64 claimWindowEndsAt; uint64 claimEmailAt; uint64 resolvedAt; bytes32 ref; bytes32 seatHash; bytes32 eventKeyHash; bytes32 listingNullifier; bytes32 sellerNameHintHash; bytes32 buyerEmailCommitment; bytes32 recipientHintHash; bytes32 claimAcceptNullifier; }",

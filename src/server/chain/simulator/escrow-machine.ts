@@ -15,8 +15,8 @@ import { asAddress } from "../brands";
 import type { EmailClaim, VerifyOutcome } from "../claim";
 
 /**
- * Pure escrow state machine. Mirrors `PassVouchEscrow`
- * guard order and revert names. `step` never mutates its input.
+ * Pure escrow state machine. Mirrors `PassVouchEscrow` guard order and revert names. `step` never
+ * mutates its input.
  */
 
 export const STATE = {
