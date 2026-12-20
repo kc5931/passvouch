@@ -43,8 +43,9 @@
       "name": "passvouch",
       "workers_dev": true,
       "preview_urls": false,
+      "routes": [{ "pattern": "passvouch.kapui.me/*", "zone_name": "kapui.me" }],
       "vars": {
-        "PUBLIC_APP_URL": "https://passvouch.kapui.workers.dev",
+        "PUBLIC_APP_URL": "https://passvouch.kapui.me",
         "PASSVOUCH_STAGING": "1",
         "PASSVOUCH_CHAIN": "base-sepolia",
         "PASSVOUCH_DEMO": "1",

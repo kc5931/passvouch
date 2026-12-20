@@ -8,12 +8,20 @@ const authPaths = new Set([
 ]);
 
 export async function stagingGuard(request: Request, env: PassVouchEnv): Promise<Response | null> {
-  const { pathname, origin } = new URL(request.url);
-  if (origin !== env.PUBLIC_APP_URL) return new Response("Not found", { status: 404 });
+  const { pathname, origin, search } = new URL(request.url);
+  const readOnly = request.method === "GET" || request.method === "HEAD";
+  if (origin !== env.PUBLIC_APP_URL) {
+    if (!readOnly || origin !== "https://passvouch.kapui.workers.dev" || !env.PUBLIC_APP_URL)
+      return new Response("Not found", { status: 404 });
+    const target = new URL(env.PUBLIC_APP_URL);
+    target.pathname = pathname;
+    target.search = search;
+    return Response.redirect(target);
+  }
   if (!pathname.startsWith("/api/")) return null;
   const isAuth = pathname.startsWith("/api/auth/");
   if (isAuth && !authPaths.has(pathname)) return new Response("Not found", { status: 404 });
-  if (request.method === "GET" || request.method === "HEAD") return null;
+  if (readOnly) return null;
   if (request.headers.get("origin") !== origin) return new Response("Forbidden", { status: 403 });
   if (isAuth && Number(request.headers.get("content-length")) > 8192)
     return new Response("Payload too large", { status: 413 });
