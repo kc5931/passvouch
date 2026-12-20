@@ -1,6 +1,6 @@
 import { TicketPrint } from "~/components/ticket/print";
 import { FaqAccordion } from "~/components/ui/accordion";
-import { useHealth, useDemoViewer } from "~/lib/auth";
+import { useHealth, useDemoAccess } from "~/lib/auth";
 import { formatTransferWindow } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { cn } from "~/lib/utils";
@@ -22,17 +22,22 @@ const privateWindow = formatTransferWindow(DEFAULT_PRIVATE_TRANSFER_WINDOW_SECON
 export const SELLER_FEE = `Seller fee (${(FEE_BPS * 100) / BPS}%)`;
 
 export function HowItWorks() {
+  const personal = useDemoAccess() === "personal";
   const timers = useTimers();
   const inspection = formatTransferWindow(timers.inspectWindow);
   const steps = [
     {
       title: "We check the receipt",
-      body: "We match the event and seat to the seller’s order email. That doesn’t prove they still own the ticket.",
+      body: personal
+        ? "Choose a sample receipt. We check the event and seat before you list the ticket."
+        : "We match the event and seat to the seller’s order email. That doesn’t prove they still own the ticket.",
       color: "bg-(--app-lemon) text-(--app-carbon)",
     },
     {
       title: "The buyer pays",
-      body: "We hold the listed price while the seller sends the ticket through Ticketmaster or AXS.",
+      body: personal
+        ? "Open the link with a second test account. We hold the test payment until the seller marks the sample ticket sent and the buyer confirms."
+        : "We hold the listed price while the seller sends the ticket through Ticketmaster or AXS.",
       color: "bg-(--app-sky) text-(--app-royal)",
     },
     {
@@ -42,7 +47,9 @@ export function HowItWorks() {
     },
     {
       title: "The seller gets paid",
-      body: `The buyer accepts in the ticket app and confirms here to pay the seller. If the seller proves acceptance instead, we start a ${timers.challengeWindow / 60}‑minute review.`,
+      body: personal
+        ? "The buyer confirms the seat to release the test funds. The seller can also start a review with a sample acceptance email."
+        : `The buyer accepts in the ticket app and confirms here to pay the seller. If the seller proves acceptance instead, we start a ${timers.challengeWindow / 60}‑minute review.`,
       color: "bg-(--app-rose) text-(--app-purple)",
     },
   ];
@@ -150,7 +157,7 @@ export function PriceComparison() {
 }
 
 export function TrustQuestions() {
-  const demo = useDemoViewer();
+  const demo = useDemoAccess();
   const timers = useTimers();
   const review = formatTransferWindow(timers.challengeWindow);
   const grace =
@@ -165,13 +172,18 @@ export function TrustQuestions() {
     {
       question: "What does PassVouch verify?",
       answer:
-        "“Receipt verified” means we checked the event and seat in the original order email. It doesn’t prove the seller still owns the ticket. They must transfer it to you.",
+        demo === "personal"
+          ? "We check the event and seat in a sample receipt. Test accounts use sample tickets and test funds only."
+          : "“Receipt verified” means we checked the event and seat in the original order email. It doesn’t prove the seller still owns the ticket. They must transfer it to you.",
     },
     {
       question: "When will my ticket arrive?",
-      answer: demo
-        ? `Demo transfers use sample tickets. Switch to Sam in Account and mark the ticket sent by the deadline shown in your swap. Switch back to Bea to check the seat.`
-        : `After payment, the seller sends your ticket in Ticketmaster or AXS and marks it sent here. Check your swap for the deadline. The default is ${publicWindow} for public listings and ${privateWindow} for private links. Sellers can choose a different window.`,
+      answer:
+        demo === "personal"
+          ? "The seller marks the sample ticket sent in My swaps. Check the seat from the buyer’s test account. No email will be sent."
+          : demo === "shared"
+            ? `Demo transfers use sample tickets. Switch to Sam in Account and mark the ticket sent by the deadline shown in your swap. Switch back to Bea to check the seat.`
+            : `After payment, the seller sends your ticket in Ticketmaster or AXS and marks it sent here. Check your swap for the deadline. The default is ${publicWindow} for public listings and ${privateWindow} for private links. Sellers can choose a different window.`,
     },
     {
       question: "What if my ticket never arrives?",
@@ -220,9 +232,12 @@ export function TrustQuestions() {
     },
     {
       question: "How does a review work?",
-      answer: demo
-        ? `Once Sam submits the sample acceptance email, Bea has ${review} to report a different seat with a sample email. Otherwise, Sam can collect the test payment.`
-        : `If we verify the seller’s email proving you accepted the transfer, you have ${review} to prove a seat mismatch. We must verify your original acceptance email before time runs out. Otherwise, we can pay the seller.`,
+      answer:
+        demo === "personal"
+          ? `Once we verify the seller’s sample acceptance email, the buyer has ${review} to prove a mismatch with a sample wrong-seat email. Otherwise, the seller can collect the test payment.`
+          : demo === "shared"
+            ? `Once Sam submits the sample acceptance email, Bea has ${review} to report a different seat with a sample email. Otherwise, Sam can collect the test payment.`
+            : `If we verify the seller’s email proving you accepted the transfer, you have ${review} to prove a seat mismatch. We must verify your original acceptance email before time runs out. Otherwise, we can pay the seller.`,
     },
     {
       question: "Who can see my listing?",

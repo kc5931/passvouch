@@ -5,7 +5,7 @@ import { AccountPass } from "~/components/account/balance";
 import { RequireSession } from "~/components/layout/page";
 import { PersonaChoices } from "~/components/layout/persona-choices";
 import { PillGroup } from "~/components/ui/pills";
-import { useDemoViewer, useMe, useSignOut } from "~/lib/auth";
+import { useDemoAccess, useHealth, useMe, useSignOut } from "~/lib/auth";
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from "~/lib/theme";
 import { cn } from "~/lib/utils";
 
@@ -42,7 +42,8 @@ function AccountPage() {
 }
 
 function AccountContent() {
-  const demo = useDemoViewer();
+  const demo = useDemoAccess();
+  const health = useHealth();
   const theme = useThemePreference();
   const { data } = useMe();
   if (!data?.user) return null;
@@ -64,7 +65,7 @@ function AccountContent() {
             <AccountPass>
               <Profile />
             </AccountPass>
-            {demo ? (
+            {demo === "shared" ? (
               <section className="flex flex-col gap-2.5 md:gap-[15px]">
                 <h2 className={SUBTITLE}>Switch demo account</h2>
                 <PersonaChoices size="compact" />
@@ -81,13 +82,14 @@ function AccountContent() {
               <section className="flex flex-col gap-[7px] md:gap-3">
                 <h2 className={SUBTITLE}>Demo receipts</h2>
                 <p className={NOTE}>
-                  Choose a sample receipt when you sell a ticket. Don’t upload real receipts to this
-                  shared demo.
+                  {demo === "personal"
+                    ? "Use sample receipts and test funds. To try both sides of a swap, sign in to a second test account in another browser."
+                    : "Choose a sample receipt when you sell a ticket. Don’t upload real receipts to this shared demo."}
                 </p>
               </section>
-            ) : (
+            ) : health.data ? (
               <ReceiptAccess connected={data.gmailConnected} />
-            )}
+            ) : null}
             <section
               className={cn(
                 "border-pv-line flex flex-col gap-3 border-t pt-[22px] md:gap-[15px] md:pt-[31px]",
@@ -113,6 +115,7 @@ function AccountContent() {
 
 function Profile() {
   const router = useRouter();
+  const personal = useDemoAccess() === "personal";
   const { data } = useMe();
   const signOut = useSignOut();
   const user = data?.user;
@@ -163,7 +166,9 @@ function Profile() {
           disabled={signOut.isPending}
           className={cn(LINK, "shrink-0")}
           onClick={() =>
-            signOut.mutate(undefined, { onSuccess: () => void router.navigate({ to: "/" }) })
+            signOut.mutate(undefined, {
+              onSuccess: () => void router.navigate({ to: personal ? "/sign-in" : "/" }),
+            })
           }
         >
           {signOut.isPending ? "Signing out…" : signOut.isError ? "Retry" : "Sign out"}

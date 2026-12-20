@@ -6,7 +6,7 @@ import { SELLER_FEE } from "~/components/home/sections";
 import { HomeTicket, OtherTicket } from "~/components/home/tickets";
 import { TicketPrint } from "~/components/ticket/print";
 import { buttonStyles } from "~/components/ui/button";
-import { useDemoViewer } from "~/lib/auth";
+import { useDemoAccess } from "~/lib/auth";
 import { ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { cn } from "~/lib/utils";
@@ -21,7 +21,7 @@ const NAV =
   "pv-hit pv-press pv-focus relative inline-flex items-center gap-1.5 rounded-pv-control font-[630]";
 
 function Guide({ ticket }: { ticket?: TicketInfo }) {
-  const shared = useDemoViewer();
+  const access = useDemoAccess();
   const provider = ticket?.provider === "demo" ? null : ticket && ticketProvider(ticket.provider);
   const steps = ticket
     ? [
@@ -44,23 +44,35 @@ function Guide({ ticket }: { ticket?: TicketInfo }) {
             : "Check the sample seat in your swap before you release the test funds.",
         ],
       ]
-    : shared
+    : access === "personal"
       ? [
-          ["Use a sample receipt", "Choose Sell as Sam and list a sample ticket."],
-          ["Try buying the ticket", "Switch to Bea in Account and pay with demo funds."],
+          ["List a sample ticket", "Use a sample receipt to set a price and create a link."],
+          [
+            "Try buying the ticket",
+            "Open the link in another browser and pay with a second test account.",
+          ],
           [
             "Check the transfer",
-            "Mark the ticket sent as Sam, then switch back to Bea to confirm the seat.",
+            "Mark the ticket sent as the seller. Confirm the seat as the buyer to release the test funds.",
           ],
         ]
-      : [
-          ["Verify your receipt", "We check the event and seat in your original purchase email."],
-          ["Share your link", "Send it privately or list your ticket here."],
-          [
-            "Transfer your ticket",
-            "Send the ticket in Ticketmaster or AXS. The buyer checks the seat before you get paid.",
-          ],
-        ];
+      : access === "shared"
+        ? [
+            ["Use a sample receipt", "Choose Sell as Sam and list a sample ticket."],
+            ["Try buying the ticket", "Switch to Bea in Account and pay with demo funds."],
+            [
+              "Check the transfer",
+              "Mark the ticket sent as Sam, then switch back to Bea to confirm the seat.",
+            ],
+          ]
+        : [
+            ["Verify your receipt", "We check the event and seat in your original purchase email."],
+            ["Share your link", "Send it privately or list your ticket here."],
+            [
+              "Transfer your ticket",
+              "Send the ticket in Ticketmaster or AXS. The buyer checks the seat before you get paid.",
+            ],
+          ];
   const icons = [Ticket, Link2, ShieldCheck];
   return (
     <section className="flex flex-col gap-[18px] md:gap-7">
@@ -86,14 +98,14 @@ function Guide({ ticket }: { ticket?: TicketInfo }) {
 }
 
 function EmptyListings() {
-  const shared = useDemoViewer();
+  const access = useDemoAccess();
   const { priceCents, feeCents, sellerPayoutCents } = priceBreakdown(32_000);
   return (
     <div className="grid items-start gap-6 pt-3 md:grid-cols-[1fr_44%] md:gap-x-[9%] md:gap-y-9 md:pt-[70px]">
       <div className="flex flex-col gap-[11px]">
         <h1 className={HEADING}>No tickets listed yet</h1>
         <p className="text-pv-muted max-w-[46ch] leading-[1.38] font-[480] text-pretty md:text-[19px]">
-          {shared
+          {access
             ? "Try listing a sample ticket and buying it with test money."
             : "List a ticket for another fan or share a private link with someone you know."}
         </p>
@@ -129,6 +141,7 @@ function EmptyListings() {
 }
 
 function HowSummary({ demo }: { demo: boolean }) {
+  const access = useDemoAccess();
   return (
     <HelpButton
       topic="how"
@@ -142,7 +155,11 @@ function HowSummary({ demo }: { demo: boolean }) {
         </span>
         <span className="text-pv-muted text-[15px] leading-[1.38] text-pretty md:text-[17px] md:text-inherit">
           {demo ? (
-            "Use sample tickets and test money. Switch between buyer and seller in Account to try both sides of a swap."
+            access === "shared" ? (
+              "Use sample tickets and test money. Switch between buyer and seller in Account to try both sides of a swap."
+            ) : (
+              "Use sample tickets and test funds. Try both sides of a swap with two test accounts."
+            )
           ) : (
             <>
               We check the event and seat in the seller’s receipt.{" "}

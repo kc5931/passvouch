@@ -72,6 +72,13 @@ function buildJsonRpc(env: PassVouchEnv, config: AppConfig): ChainRuntime {
     escrowAddress: asAddress(requireHex(env, "ESCROW_ADDRESS")),
     tokenAddress: asAddress(requireHex(env, "TOKEN_ADDRESS")),
     deployerPrivateKey: deployerKey,
+    ...(config.staging
+      ? {
+          walletMasterKey: requireHex(env, "WALLET_MASTER_KEY"),
+          gasFloorWei: 10_000_000_000_000n,
+          gasTargetWei: 30_000_000_000_000n,
+        }
+      : {}),
   });
   const prover = new AttestedDkimProver({
     chainId: adapter.chainId,

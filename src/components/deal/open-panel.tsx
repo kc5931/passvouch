@@ -8,7 +8,7 @@ import { BuyingTerms } from "~/components/deal/offer-terms";
 import { OfferTicket } from "~/components/deal/offer-ticket";
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { Button, buttonStyles } from "~/components/ui/button";
-import { useViewerId } from "~/lib/auth";
+import { useHealth, useViewerId } from "~/lib/auth";
 import { ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { keys } from "~/lib/queries";
@@ -45,6 +45,7 @@ export function OpenPanel({ deal, fund, startInCheckout }: OpenPanelProps) {
   const navigate = useNavigate();
   const [checkout, setCheckout] = useState(startInCheckout && viewerId !== null);
   const signedIn = viewerId !== null;
+  const staging = useHealth().data?.emailPassword;
   const email =
     deal.ticket.provider === "demo"
       ? "an email for the demo"
@@ -76,7 +77,9 @@ export function OpenPanel({ deal, fund, startInCheckout }: OpenPanelProps) {
               Continue to checkout <ArrowRight aria-hidden className="size-[19px]" />
             </Button>
             <p className="text-pv-muted text-center text-sm md:text-[15px]">
-              {signedIn ? "Enter" : "Sign in and enter"} {email} before paying.
+              {staging
+                ? "Checkout uses a sample email and test funds."
+                : `${signedIn ? "Enter" : "Sign in and enter"} ${email} before paying.`}
             </p>
           </div>
           <div className="mt-[17px] md:mt-6">

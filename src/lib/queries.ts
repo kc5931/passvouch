@@ -33,6 +33,7 @@ export const isBrowser = typeof document !== "undefined";
 const Health = z.object({
   chainId: z.number(),
   demo: z.boolean(),
+  emailPassword: z.boolean().default(false),
   timerProfile: z.enum(["standard", "demo"]),
   social: z.array(z.enum(["google", "apple"])).default([]),
 });

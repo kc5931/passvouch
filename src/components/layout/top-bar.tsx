@@ -3,7 +3,7 @@ import { Plus, Search, Tickets, UserRound } from "lucide-react";
 
 import { HomeHelpLinks } from "~/components/home/help";
 import { LogoMark } from "~/components/ui/icons";
-import { safeNext, useMe, useDemoViewer } from "~/lib/auth";
+import { safeNext, useMe, useDemoAccess } from "~/lib/auth";
 
 const tabs = [
   { to: "/swaps", label: "My swaps", Icon: Tickets },
@@ -44,7 +44,7 @@ export function TopBar() {
   const search = useRouterState({ select: (s) => s.location.searchStr });
   const next = useRouterState({ select: (s) => safeNext(s.location.search.next) });
   const ticket = next.startsWith("/t/") ? next.split("?")[0] : undefined;
-  const demo = useDemoViewer();
+  const demo = useDemoAccess();
   const home = path === "/" && !data?.user;
   const auth = path === "/sign-in";
   return (

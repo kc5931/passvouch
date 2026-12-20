@@ -121,7 +121,7 @@ function Recovery({
   const filtered = hasQuery || broaden;
   const health = useHealth();
   const viewer = useMe();
-  const demoOnly = demo && health.data?.social.length === 0;
+  const demoOnly = demo && !health.data?.emailPassword && health.data?.social.length === 0;
   const switchAccount = demoOnly && personaOf(viewer.data?.user?.name) === "buyer";
   const heading = failed
     ? "Tickets didn’t load"
@@ -133,6 +133,8 @@ function Recovery({
       return filtered
         ? "Your search and filters will stay in place when you try again."
         : "Try loading the latest public listings again.";
+    if (!filtered && health.data?.emailPassword)
+      return "List a sample ticket publicly, then use a second test account to buy it.";
     if (!filtered)
       return demoOnly
         ? "As Sam, use a sample receipt and list the seat publicly. Switch to Bea in Account to buy it."

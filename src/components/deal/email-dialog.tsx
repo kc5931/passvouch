@@ -15,6 +15,7 @@ import { EmailSource } from "~/components/email/email-source";
 import type { EmailPick } from "~/components/email/email-source";
 import { Button } from "~/components/ui/button";
 import { LiveStatus } from "~/components/ui/status";
+import { useDemoAccess } from "~/lib/auth";
 import { toApiFailure } from "~/lib/errors";
 import { formatDeadline, PROVIDER_LABEL } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
@@ -31,6 +32,7 @@ interface EmailDialogProps {
 
 export function EmailDialog({ deal, time, mutation, onBack, reconnecting }: EmailDialogProps) {
   const seller = deal.viewerRole === "seller";
+  const personal = useDemoAccess() === "personal";
   const { ticket, deadlines } = deal;
   const provider = PROVIDER_LABEL[ticket.provider];
   const reviewing = deal.status === "claim_pending";
@@ -59,7 +61,13 @@ export function EmailDialog({ deal, time, mutation, onBack, reconnecting }: Emai
         <Seats ticket={ticket} />
       </div>
       <div className="flex flex-col gap-2">
-        <Heading>{seller ? "Upload acceptance email" : "Report a wrong seat"}</Heading>
+        <Heading>
+          {seller
+            ? personal
+              ? "Use sample acceptance email"
+              : "Upload acceptance email"
+            : "Report a wrong seat"}
+        </Heading>
         <p className={bodyText}>
           {ticket.provider === "demo"
             ? seller
@@ -80,7 +88,7 @@ export function EmailDialog({ deal, time, mutation, onBack, reconnecting }: Emai
         <p className="text-[15px] font-[610]">
           We’ll refund {amount} if we verify a mismatch
           {deadline
-            ? ` before ${formatDeadline(deadline, time.nowMs)}. Uploading won’t stop the clock.`
+            ? ` before ${formatDeadline(deadline, time.nowMs)}. The clock keeps running during verification.`
             : "."}
         </p>
       ) : null}

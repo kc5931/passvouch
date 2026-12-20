@@ -97,7 +97,8 @@ export async function signInDemoPersona(
   headers: Headers,
 ): Promise<Response> {
   const config = getConfig(env);
-  if (!config.demo || config.chainId === 8453) throw new ConfigError("Demo sign-in is disabled");
+  if (config.staging || !config.demo || config.chainId === 8453)
+    throw new ConfigError("Demo sign-in is disabled");
   const auth = getAuth(env);
   const { name, email } = DEMO_PERSONAS[persona];
   const password = await personaPassword(env, email);

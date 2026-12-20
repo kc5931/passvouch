@@ -9,8 +9,8 @@ const DEMO_PERSONA_PATH = "/api/auth/demo-persona";
 
 async function demoPersona(request: Request): Promise<Response> {
   const env = await getEnv();
-  const { demo, chainId } = getConfig(env);
-  if (!demo || chainId === 8453) return new Response("Not found", { status: 404 });
+  const { demo, chainId, staging } = getConfig(env);
+  if (staging || !demo || chainId === 8453) return new Response("Not found", { status: 404 });
   const body = DemoPersonaBody.safeParse(await request.json().catch(() => null));
   const persona = body.success ? body.data.persona : null;
   if (!isDemoPersona(persona)) return new Response("Unknown persona", { status: 400 });

@@ -3,6 +3,7 @@ import { Mail } from "lucide-react";
 import { Heading, bodyText } from "~/components/deal/tracker-layout";
 import { duration } from "~/components/deal/tracker-parts";
 import type { TransferTime } from "~/components/deal/tracker-parts";
+import { useDemoAccess } from "~/lib/auth";
 import { formatDeadline, PROVIDER_LABEL } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { cn } from "~/lib/utils";
@@ -41,6 +42,7 @@ export function TransferInstructions({ deal, time }: { deal: DealViewT; time: Tr
   const { ticket, status, money, transferTo } = deal;
   const seller = deal.sellerFirstName || "the seller";
   const demo = ticket.provider === "demo";
+  const access = useDemoAccess();
   const provider = PROVIDER_LABEL[ticket.provider];
   const amount = formatDollars(money.priceCents);
   const inspection = duration(deal.timeline.transferMarkedAt, deal.deadlines.inspectBy, true);
@@ -97,8 +99,9 @@ export function TransferInstructions({ deal, time }: { deal: DealViewT; time: Tr
       <Heading>Waiting for {seller}</Heading>
       {demo ? (
         <p className={bodyText}>
-          This demo won’t send a real email. Switch to Sam Seller to mark the ticket sent, or wait
-          to try a refund.
+          {access === "shared"
+            ? "This demo won’t send a real email. Switch to Sam Seller to mark the ticket sent, or wait to try a refund."
+            : "No email will be sent. Mark the ticket sent from the seller’s test account, or wait to try a refund."}
         </p>
       ) : (
         <>

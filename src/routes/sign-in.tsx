@@ -3,6 +3,7 @@ import { createFileRoute, Link, useRouter, useRouterState } from "@tanstack/reac
 import { ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { useState } from "react";
 
+import { PasswordForm, SwitchTestAccount } from "~/components/layout/password-form";
 import { PersonaChoices, SignInArt } from "~/components/layout/persona-choices";
 import { TicketPrint, ticketPalette } from "~/components/ticket/print";
 import { Button, buttonStyles } from "~/components/ui/button";
@@ -74,13 +75,15 @@ function SignInPage() {
   const checkout = Boolean(dealId && /[?&]checkout=1(?:[&#]|$)/.test(destination));
   const deal = useQuery({ ...dealQuery(dealId ?? ""), enabled: checkout });
   const ticket = checkout && deal.data?.status === "open" ? deal.data : null;
-  const demo = health.data?.demo ?? false;
+  const emailPassword = health.data?.emailPassword ?? false;
+  const demo = !emailPassword && Boolean(health.data?.demo);
   const social = health.data?.social ?? [];
+  const [submitting, setSubmitting] = useState(false);
   const changingPersona = useIsMutating({ mutationKey: keys.persona });
   const leaving = useRouterState({ select: (state) => state.location.pathname !== "/sign-in" });
-  const user = changingPersona || leaving ? null : me.data?.user;
+  const user = changingPersona || submitting || leaving ? null : me.data?.user;
   const failed = health.isError && !health.data;
-  const noMethods = health.isSuccess && !demo && social.length === 0;
+  const noMethods = health.isSuccess && !emailPassword && !demo && social.length === 0;
   const demoOnly = demo && !social.length;
   const title = user
     ? "You’re signed in"
@@ -88,29 +91,35 @@ function SignInPage() {
       ? "Sign-in unavailable"
       : checkout
         ? "Sign in to check out"
-        : demoOnly
+        : demoOnly || emailPassword
           ? "Try PassVouch"
           : "Sign in to PassVouch";
-  const intro = user
-    ? `Continue as ${user.name}.`
-    : failed
-      ? "We couldn’t load the sign-in options. Try again."
-      : noMethods
-        ? "No sign-in methods are available right now. You can still browse tickets and try again later."
-        : checkout
-          ? "You’ll return to this ticket after signing in. Signing in won’t reserve a seat or charge you."
-          : demoOnly
-            ? "Choose a shared account to practice a swap with sample tickets and test money."
-            : "Use the same method each time to find your swaps and balance.";
+  function introduction() {
+    if (user) return `Continue as ${emailPassword ? user.email : user.name}.`;
+    if (failed) return "We couldn’t load the sign-in options. Try again.";
+    if (noMethods)
+      return "No sign-in methods are available right now. You can still browse tickets and try again later.";
+    if (emailPassword)
+      return checkout
+        ? "You’ll return to this ticket after signing in. Checkout uses test funds."
+        : "Practice a swap with sample tickets and test funds. You don’t need real tickets or personal details.";
+    if (checkout)
+      return "You’ll return to this ticket after signing in. Signing in won’t reserve a seat or charge you.";
+    if (demoOnly)
+      return "Choose a shared account to practice a swap with sample tickets and test money.";
+    return "Use the same method each time to find your swaps and balance.";
+  }
   return (
     <div
       className={cn(
         "mx-auto grid w-full max-w-[1080px] items-center gap-6 px-[18px] pb-safe-or-9 md:grid-cols-[48%_1fr] md:gap-[8%] md:px-6",
-        checkout
-          ? "pt-[34px] md:pt-[156px]"
-          : demoOnly
-            ? "pt-[55px] md:pt-[156px]"
-            : "pt-[25px] md:pt-[105px]",
+        emailPassword
+          ? "pt-4 md:pt-14"
+          : checkout
+            ? "pt-[34px] md:pt-[156px]"
+            : demoOnly
+              ? "pt-[55px] md:pt-[156px]"
+              : "pt-[25px] md:pt-[105px]",
       )}
     >
       {ticket ? <CheckoutTicket deal={ticket} /> : <SignInArt />}
@@ -120,14 +129,17 @@ function SignInPage() {
             {title}
           </h1>
           <p className="text-pv-muted mx-auto max-w-[33ch] text-[16px] leading-[1.43] text-balance md:mx-0 md:max-w-none md:text-[18px] md:text-pretty">
-            {intro}
+            {introduction()}
           </p>
         </div>
         {user ? (
-          <Button onClick={() => router.history.push(next ? destination : "/swaps")}>
-            {next ? "Continue" : "Continue to My swaps"}
-            <ArrowRight aria-hidden className="size-[18px]" />
-          </Button>
+          <div className="grid gap-3">
+            <Button onClick={() => router.history.push(next ? destination : "/swaps")}>
+              {next ? "Continue" : "Continue to My swaps"}
+              <ArrowRight aria-hidden className="size-[18px]" />
+            </Button>
+            {emailPassword ? <SwitchTestAccount /> : null}
+          </div>
         ) : failed ? (
           <Button busy={health.isFetching} onClick={() => void health.refetch()}>
             Try again
@@ -140,7 +152,13 @@ function SignInPage() {
         ) : health.isPending || me.isPending ? (
           <Skeleton className="h-[110px] w-full" />
         ) : (
-          <SignInMethods destination={destination} demo={demo} social={social} ticket={ticket} />
+          <SignInMethods
+            destination={destination}
+            demo={demo}
+            social={social}
+            ticket={ticket}
+            password={emailPassword ? { submitting, setSubmitting } : null}
+          />
         )}
       </div>
     </div>
@@ -152,11 +170,13 @@ function SignInMethods({
   demo,
   social,
   ticket,
+  password,
 }: {
   destination: string;
   demo: boolean;
   social: readonly ("apple" | "google")[];
   ticket: DealViewT | null;
+  password: { submitting: boolean; setSubmitting: (busy: boolean) => void } | null;
 }) {
   const { error } = Route.useSearch();
   const demoOnly = demo && !social.length;
@@ -181,7 +201,7 @@ function SignInMethods({
             <Button
               variant="secondary"
               busy={busy === "google"}
-              disabled={busy === "apple"}
+              disabled={password?.submitting || busy === "apple"}
               onClick={() => void start("google")}
               icon={
                 <img
@@ -199,7 +219,7 @@ function SignInMethods({
           {social.includes("apple") ? (
             <Button
               busy={busy === "apple"}
-              disabled={busy === "google"}
+              disabled={password?.submitting || busy === "google"}
               onClick={() => void start("apple")}
               className="bg-pv-ink text-pv-paper md:bg-pv-ink md:text-pv-paper"
               icon={
@@ -224,6 +244,9 @@ function SignInMethods({
             </p>
           ) : null}
         </div>
+      ) : null}
+      {password ? (
+        <PasswordForm destination={destination} disabled={busy !== null} {...password} />
       ) : null}
       {demo ? (
         <DemoChoices demoOnly={demoOnly} destination={destination} disabled={busy !== null} />

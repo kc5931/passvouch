@@ -8,7 +8,7 @@ import { TicketPrint, ticketPalette } from "~/components/ticket/print";
 import { Button, buttonStyles } from "~/components/ui/button";
 import { Modal } from "~/components/ui/dialog";
 import { LiveStatus } from "~/components/ui/status";
-import { useDemoViewer } from "~/lib/auth";
+import { useDemoAccess } from "~/lib/auth";
 import type { ApiFailure } from "~/lib/errors";
 import { formatEventDate } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -54,12 +54,12 @@ export function ListingStep({
 
 export const STEP_GRID = "grid grid-cols-1 md:grid-cols-[48%_44%] md:justify-between";
 
-function BeforeListing({ shared }: { shared: boolean }) {
+function BeforeListing({ demo }: { demo: ReturnType<typeof useDemoAccess> }) {
   const steps = [
     {
       Icon: ShieldCheck,
       title: "What we check",
-      text: shared
+      text: demo
         ? "We check the sample event, date and seat."
         : "We verify the event, date and assigned seat.",
     },
@@ -91,8 +91,8 @@ function BeforeListing({ shared }: { shared: boolean }) {
               {index === 0 ? (
                 <span className="hidden md:inline">
                   {" "}
-                  {shared
-                    ? "Use samples only in this shared demo."
+                  {demo
+                    ? "You don’t need a real ticket or receipt."
                     : "Buyers won’t see your receipt."}
                 </span>
               ) : null}
@@ -117,14 +117,16 @@ export function ReceiptStep({
   reset: () => void;
   listed?: TicketDetails;
 }) {
-  const shared = useDemoViewer();
+  const demo = useDemoAccess();
   return (
     <ListingStep title="Sell a ticket" step={1}>
       <LiveStatus>{busy ? "Checking your receipt" : ""}</LiveStatus>
       <p className="mb-4 flex gap-2.5 text-[15px] leading-[1.42] md:hidden">
         <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0" />
-        {shared
-          ? "Use sample receipts only. This demo account is shared."
+        {demo
+          ? demo === "shared"
+            ? "Use sample receipts only. This demo account is shared."
+            : "Use a sample receipt. You don’t need a real ticket."
           : "We only accept assigned seats. Buyers won’t see your receipt."}
       </p>
       <div className={cn(STEP_GRID, "gap-y-6")}>
@@ -138,7 +140,7 @@ export function ReceiptStep({
           onSelect={onSelect}
           title="Choose an email file"
         />
-        <BeforeListing shared={shared} />
+        <BeforeListing demo={demo} />
       </div>
       {listed ? <AlreadyListed ticket={listed} onClose={reset} /> : null}
     </ListingStep>

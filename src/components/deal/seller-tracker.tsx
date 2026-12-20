@@ -23,6 +23,7 @@ import { PriceLine, Seats, TransferClock, useTransferTime } from "~/components/d
 import type { TransferTime } from "~/components/deal/tracker-parts";
 import { Button } from "~/components/ui/button";
 import { InlineError } from "~/components/ui/status";
+import { useDemoAccess } from "~/lib/auth";
 import { toApiFailure } from "~/lib/errors";
 import { formatDeadline, PROVIDER_LABEL } from "~/lib/format";
 import { instantMs } from "~/lib/use-countdown";
@@ -30,6 +31,7 @@ import { cn } from "~/lib/utils";
 import type { DealViewT } from "~/shared/schemas";
 
 export function SellerTracker({ deal, actions, reconnecting }: TrackerProps) {
+  const personal = useDemoAccess() === "personal";
   const [step, setStep] = useState<"track" | "upload" | "refund">("track");
   const time = useTransferTime(deal);
   const { deadlines } = deal;
@@ -81,8 +83,8 @@ export function SellerTracker({ deal, actions, reconnecting }: TrackerProps) {
       className={sending || blocked ? textAction : undefined}
       onClick={() => setStep("upload")}
     >
-      Upload acceptance email{" "}
-      {sending || blocked ? null : <Upload aria-hidden className="size-[18px]" />}
+      {personal ? "Use sample acceptance email" : "Upload acceptance email"}
+      {sending || blocked || personal ? null : <Upload aria-hidden className="size-[18px]" />}
     </Button>
   ) : null;
   const refundButton = canRefund ? (

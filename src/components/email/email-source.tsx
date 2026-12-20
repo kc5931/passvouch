@@ -6,8 +6,8 @@ import type { z } from "zod";
 import { FileHelp, GmailPicker, SampleReceipt } from "~/components/email/email-choices";
 import { ReceiptCard, ReceiptError } from "~/components/email/receipt-card";
 import { Button } from "~/components/ui/button";
-import { InlineError } from "~/components/ui/status";
-import { useDemoMode, useDemoViewer, useMe } from "~/lib/auth";
+import { InlineError, Skeleton } from "~/components/ui/status";
+import { useDemoAccess, useHealth, useMe } from "~/lib/auth";
 import { errorMessage } from "~/lib/errors";
 import type { ApiFailure } from "~/lib/errors";
 import { api } from "~/lib/queries";
@@ -44,10 +44,10 @@ function useEmailPicker({
   error,
   clearFailure,
 }: EmailSourceProps) {
-  const demo = useDemoMode();
-  const shared = useDemoViewer();
+  const health = useHealth();
+  const samplesOnly = Boolean(useDemoAccess());
   const { data: me } = useMe();
-  const gmail = !shared && !!me?.gmailConnected;
+  const gmail = !samplesOnly && !!me?.gmailConnected;
   const receipt = kind === "listing_receipt";
   const [localError, setLocalError] = useState<string | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
@@ -70,7 +70,7 @@ function useEmailPicker({
     setDialog("gmail");
   }
   function pick(file?: File) {
-    if (!file || pending || shared) return;
+    if (!file || pending || samplesOnly) return;
     if (!file.size || file.size > MAX_EML_BYTES) {
       setLocalError("Choose the original .eml file, up to 2 MB.");
       return;
@@ -81,7 +81,7 @@ function useEmailPicker({
   function drop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
-    if (pending || shared) return;
+    if (pending || samplesOnly) return;
     if (event.dataTransfer.files.length !== 1) {
       setLocalError("Choose one original email file.");
       return;
@@ -107,8 +107,9 @@ function useEmailPicker({
   }
   return {
     gmail,
-    shared,
-    demo,
+    samplesOnly,
+    demo: Boolean(health.data?.demo),
+    health,
     receipt,
     demoBusy,
     dialog,
@@ -181,22 +182,17 @@ function EmailFileInput({ picker }: { picker: Picker }) {
 export function EmailSource(props: EmailSourceProps) {
   const picker = useEmailPicker(props);
   const { title, hint, busy, demoLabel } = props;
-  const {
-    gmail,
-    shared,
-    demo,
-    receipt,
-    demoBusy,
-    setDialog,
-    dragging,
-    setDragging,
-    drop,
-    pending,
-    shown,
-    chooseFile,
-    chooseSample,
-    openGmail,
-  } = picker;
+  const { gmail, samplesOnly, demo, receipt, pending, shown } = picker;
+  const { setDialog, dragging, setDragging, chooseFile, openGmail } = picker;
+  if (!picker.health.data)
+    return picker.health.isError ? (
+      <InlineError
+        message="We couldn’t load the email options."
+        onRetry={() => void picker.health.refetch()}
+      />
+    ) : (
+      <Skeleton className="h-32" />
+    );
   return (
     <div
       className={cn(
@@ -206,20 +202,20 @@ export function EmailSource(props: EmailSourceProps) {
       onDragLeave={() => setDragging(false)}
       onDragOver={(event) => {
         event.preventDefault();
-        if (!pending && !shared) setDragging(true);
+        if (!pending && !samplesOnly) setDragging(true);
       }}
-      onDrop={drop}
+      onDrop={picker.drop}
     >
       {receipt ? (
         <ReceiptCard
           busy={pending}
-          shared={shared}
+          samplesOnly={samplesOnly}
           gmail={gmail}
           demo={demo}
           chooseFile={chooseFile}
-          onClick={shared ? () => setDialog("sample") : gmail ? openGmail : chooseFile}
+          onClick={samplesOnly ? () => setDialog("sample") : gmail ? openGmail : chooseFile}
         />
-      ) : !shared ? (
+      ) : !samplesOnly ? (
         <>
           <Button
             variant="secondary"
@@ -239,16 +235,16 @@ export function EmailSource(props: EmailSourceProps) {
         </>
       ) : null}
       {shown ? <InlineError message={shown} /> : null}
-      {!shared ? <EmailFileInput picker={picker} /> : null}
-      {demo && (!shared || !receipt) ? (
+      {!samplesOnly ? <EmailFileInput picker={picker} /> : null}
+      {demo && (!samplesOnly || !receipt) ? (
         <Button
-          variant={shared ? "primary" : "secondary"}
-          busy={demoBusy || (shared && busy)}
+          variant={samplesOnly ? "primary" : "secondary"}
+          busy={picker.demoBusy || (samplesOnly && busy)}
           disabled={pending}
           icon={TICKET}
-          onClick={receipt ? () => setDialog("sample") : () => void chooseSample()}
+          onClick={receipt ? () => setDialog("sample") : () => void picker.chooseSample()}
         >
-          {shared && busy ? title : demoLabel}
+          {samplesOnly && busy ? title : demoLabel}
         </Button>
       ) : null}
       <EmailDialogs props={props} picker={picker} />
@@ -257,7 +253,7 @@ export function EmailSource(props: EmailSourceProps) {
 }
 function EmailDialogs({ props, picker }: { props: EmailSourceProps; picker: Picker }) {
   const { kind, dealId, onSelect, receiptFailure } = props;
-  const { dialog, gmail, close, chooseFile, shared } = picker;
+  const { dialog, gmail, close, chooseFile, samplesOnly } = picker;
   return (
     <>
       {dialog === "gmail" && gmail ? (
@@ -274,7 +270,7 @@ function EmailDialogs({ props, picker }: { props: EmailSourceProps; picker: Pick
           }}
         />
       ) : null}
-      {dialog === "help" && !shared ? (
+      {dialog === "help" && !samplesOnly ? (
         <FileHelp onClose={close} chooseFile={chooseFile} receipt={picker.receipt} />
       ) : null}
       {picker.receipt && picker.demo ? (
@@ -288,7 +284,7 @@ function EmailDialogs({ props, picker }: { props: EmailSourceProps; picker: Pick
         <ReceiptError
           failure={receiptFailure}
           onClose={close}
-          shared={shared}
+          samplesOnly={samplesOnly}
           openGmail={gmail ? picker.openGmail : undefined}
           chooseFile={chooseFile}
         />

@@ -9,14 +9,14 @@ const TICKET = <Ticket aria-hidden className="size-[19px]" />;
 const MAIL = <Mail aria-hidden className="size-[19px]" />;
 export function ReceiptCard({
   busy,
-  shared,
+  samplesOnly,
   gmail,
   demo,
   chooseFile,
   onClick,
 }: {
   busy: boolean;
-  shared: boolean;
+  samplesOnly: boolean;
   gmail: boolean;
   demo: boolean;
   chooseFile: () => void;
@@ -32,12 +32,12 @@ export function ReceiptCard({
             className="absolute -end-[4%] bottom-0 aspect-square w-[39%] md:w-[42%]"
           />
           <h2 className="text-[23px] leading-[1.12] font-bold tracking-[-0.02em] md:text-[31px]">
-            {shared ? "Sample receipt" : "Order receipt"}
+            {samplesOnly ? "Sample receipt" : "Order receipt"}
           </h2>
           <p className="text-[15px] leading-[1.35] font-medium md:text-lg">
             {busy
               ? "Looking for your event, date and seat."
-              : shared
+              : samplesOnly
                 ? "Use a sample ticket and test money."
                 : "Use the original email from Ticketmaster or AXS."}
           </p>
@@ -47,7 +47,7 @@ export function ReceiptCard({
           icon={
             busy ? (
               <Clock aria-hidden className="size-5" />
-            ) : shared ? (
+            ) : samplesOnly ? (
               TICKET
             ) : gmail ? (
               MAIL
@@ -56,12 +56,12 @@ export function ReceiptCard({
             )
           }
           className="w-full justify-start gap-2.5 rounded-none bg-(--app-pistachio) py-3 text-start text-(--app-peacock) shadow-none disabled:opacity-100 md:min-h-[61px] md:bg-(--app-pistachio) md:px-7 md:text-[19px] md:text-(--app-peacock)"
-          disabled={busy || (shared && !demo)}
+          disabled={busy || (samplesOnly && !demo)}
           onClick={onClick}
         >
           {busy
             ? "Checking your receipt…"
-            : shared
+            : samplesOnly
               ? "Try a sample receipt"
               : gmail
                 ? "Choose from Gmail"
@@ -99,13 +99,13 @@ export function ReceiptCard({
 export function ReceiptError({
   failure,
   onClose,
-  shared,
+  samplesOnly,
   openGmail,
   chooseFile,
 }: {
   failure: ApiFailure;
   onClose: () => void;
-  shared: boolean;
+  samplesOnly: boolean;
   openGmail?: (() => void) | undefined;
   chooseFile: () => void;
 }) {
@@ -117,14 +117,14 @@ export function ReceiptError({
       ? "Assigned seats only"
       : "Couldn’t verify receipt";
   const message = expired
-    ? shared
+    ? samplesOnly
       ? "Choose another sample receipt to continue."
       : "Choose the original order email again to continue."
     : failure.message;
   return (
     <Modal open onOpenChange={(open) => !open && onClose()} title={title} description={message}>
-      {unsupported || shared ? (
-        <Button icon={shared ? TICKET : MAIL} onClick={onClose}>
+      {unsupported || samplesOnly ? (
+        <Button icon={samplesOnly ? TICKET : MAIL} onClick={onClose}>
           Use another receipt
         </Button>
       ) : (

@@ -48,3 +48,47 @@ describe("demo persona sign-in", () => {
     expect(context.user).toBeNull();
   });
 });
+
+describe("personal staging accounts", () => {
+  const origin = "https://passvouch.test";
+  function staging(): PassVouchEnv {
+    return {
+      DB: createTestDb().d1,
+      PUBLIC_APP_URL: origin,
+      PASSVOUCH_CHAIN: "base-sepolia",
+      PASSVOUCH_DEMO: "1",
+      PASSVOUCH_STAGING: "1",
+      BETTER_AUTH_SECRET: crypto.randomUUID(),
+    };
+  }
+  it("keeps personal accounts separate from shared demo sessions", async () => {
+    const env = staging();
+    await expect(signInDemoPersona(env, "buyer", new Headers())).rejects.toThrow("disabled");
+    const { getAuth } = await import("./auth");
+    const credentials = { email: "test@example.com", password: crypto.randomUUID() };
+    const auth = getAuth(env);
+    const created = await auth.api.signUpEmail({
+      body: { name: "Test fan", ...credentials },
+      asResponse: true,
+    });
+    const first = await sessionUserOf(env, new Headers({ cookie: sessionCookie(created) }));
+    expect(first?.email).toBe(credentials.email);
+    const login = await auth.api.signInEmail({ body: credentials, asResponse: true });
+    const second = await sessionUserOf(env, new Headers({ cookie: sessionCookie(login) }));
+    expect(second?.id).toBe(first?.id);
+  });
+  it("denies shared persona and cross-origin signups before any database write", async () => {
+    const { stagingGuard } = await import("./staging");
+    const env = staging();
+    const attempt = (path: string) =>
+      stagingGuard(
+        new Request(`${origin}/api/auth/${path}`, {
+          method: "POST",
+          headers: { origin: "https://other.test" },
+        }),
+        env,
+      );
+    expect((await attempt("demo-persona"))?.status).toBe(404);
+    expect((await attempt("sign-up/email"))?.status).toBe(403);
+  });
+});

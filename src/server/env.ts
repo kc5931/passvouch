@@ -11,6 +11,10 @@ export interface PassVouchEnv {
   CACHE?: KVNamespace;
   DEAL_HUB?: DurableObjectNamespace;
   PASSVOUCH_CHAIN?: string;
+  PASSVOUCH_STAGING?: string;
+  WALLET_MASTER_KEY?: string;
+  AUTH_LIMIT?: RateLimit;
+  RPC_LIMIT?: RateLimit;
   PASSVOUCH_TIMER_PROFILE?: string;
   PASSVOUCH_DEMO?: string;
   BASE_RPC_URL?: string;
@@ -48,6 +52,7 @@ export interface AppConfig {
   timers: TimerProfile;
   /** Demo personas, the demo sender and sample-email generation. Never true on Base mainnet. */
   demo: boolean;
+  staging: boolean;
   publicAppUrl: string;
   feeRecipient: Address | null;
 }
@@ -97,11 +102,15 @@ export function getConfig(env: PassVouchEnv): AppConfig {
   const timerProfile = parseTimerProfile(env.PASSVOUCH_TIMER_PROFILE, chain);
   const demo = parseDemo(env.PASSVOUCH_DEMO, chain);
   const { kind, id } = CHAINS[chain];
+  const staging = env.PASSVOUCH_STAGING === "1";
+  if (staging && (chain !== "base-sepolia" || !demo))
+    throw new ConfigError("Public staging requires Base Sepolia with sample tickets");
   if (id === 8453 && timerProfile === "demo")
     throw new ConfigError("Demo timers are not allowed on Base mainnet");
   if (id === 8453 && demo) throw new ConfigError("Demo mode is not allowed on Base mainnet");
   return {
     chain,
+    staging,
     chainKind: kind,
     chainId: id,
     timerProfile,

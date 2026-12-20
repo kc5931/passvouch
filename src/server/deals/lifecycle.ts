@@ -11,6 +11,7 @@ import {
   isEventPast,
 } from "../../shared/deal-status";
 import type { DealStatus } from "../../shared/deal-status";
+import { STAGING_TRANSFER_EMAIL } from "../../shared/demo";
 import type { DealViewT } from "../../shared/schemas";
 import { AppError } from "../app-error";
 import { chainNowMs } from "../services";
@@ -117,6 +118,10 @@ export async function fundDeal(
   input: { dealId: string; ticketEmail: string; ticketEmailConfirm: string },
 ): Promise<DealViewT> {
   const email = normEmail(input.ticketEmail);
+  if (services.config.staging && email !== STAGING_TRANSFER_EMAIL)
+    throw new AppError("INPUT_INVALID", {
+      issues: [{ path: "ticketEmail", message: "Use the sample transfer email." }],
+    });
   if (email !== normEmail(input.ticketEmailConfirm))
     throw new AppError("INPUT_INVALID", {
       issues: [{ path: "ticketEmailConfirm", message: "The two emails need to match." }],

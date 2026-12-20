@@ -4,7 +4,9 @@
   "main": "src/server/entry.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
+  "observability": {
+    "enabled": true,
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -14,9 +16,83 @@
     },
   ],
   "durable_objects": {
-    "bindings": [{ "name": "DEAL_HUB", "class_name": "DealHub" }],
+    "bindings": [
+      {
+        "name": "DEAL_HUB",
+        "class_name": "DealHub",
+      },
+    ],
   },
-  "kv_namespaces": [{ "binding": "CACHE", "id": "00000000000000000000000000000000" }],
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DealHub"] }],
-  "triggers": { "crons": ["*/5 * * * *", "* * * * *"] },
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "00000000000000000000000000000000",
+    },
+  ],
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DealHub"],
+    },
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *", "* * * * *"],
+  },
+  "env": {
+    "staging": {
+      "name": "passvouch",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "PUBLIC_APP_URL": "https://passvouch.kapui.workers.dev",
+        "PASSVOUCH_STAGING": "1",
+        "PASSVOUCH_CHAIN": "base-sepolia",
+        "PASSVOUCH_DEMO": "1",
+        "PASSVOUCH_TIMER_PROFILE": "demo",
+        "BASE_RPC_URL": "https://sepolia.base.org",
+        "ESCROW_ADDRESS": "0xa8b3813b4a5a5ea9957b1677ca2ff316dd59cd6b",
+        "TOKEN_ADDRESS": "0xf98b39a3f72ffec70f57679a9ab7ff15c1684425",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "passvouch",
+          "database_id": "a0ca94fd-14f5-424f-96af-f4940acbad6f",
+          "migrations_dir": "drizzle",
+        },
+      ],
+      "kv_namespaces": [
+        {
+          "binding": "CACHE",
+          "id": "497180355a42496b91e04f415bc949ad",
+        },
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "DEAL_HUB",
+            "class_name": "DealHub",
+          },
+        ],
+      },
+      "ratelimits": [
+        {
+          "name": "AUTH_LIMIT",
+          "namespace_id": "8453201",
+          "simple": {
+            "limit": 12,
+            "period": 60,
+          },
+        },
+        {
+          "name": "RPC_LIMIT",
+          "namespace_id": "8453202",
+          "simple": {
+            "limit": 120,
+            "period": 60,
+          },
+        },
+      ],
+    },
+  },
 }

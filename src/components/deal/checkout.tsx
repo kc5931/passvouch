@@ -9,11 +9,13 @@ import { CompactOffer, OfferTicket } from "~/components/deal/offer-ticket";
 import type { DealActions } from "~/components/deal/use-deal-actions";
 import { Button } from "~/components/ui/button";
 import { TextField } from "~/components/ui/field";
-import { InlineError } from "~/components/ui/status";
+import { InlineError, Skeleton } from "~/components/ui/status";
+import { useHealth } from "~/lib/auth";
 import { failureData, toApiFailure } from "~/lib/errors";
 import { formatRetryTime, ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
 import { keys, walletQuery } from "~/lib/queries";
+import { STAGING_TRANSFER_EMAIL } from "~/shared/demo";
 import type { DealViewT } from "~/shared/schemas";
 
 const Email = z.string().trim().toLowerCase().max(254).email();
@@ -40,10 +42,10 @@ interface CheckoutProps {
   onBack: () => void;
 }
 
-function useCheckoutForm(fund: CheckoutProps["fund"], canPay: boolean) {
+function useCheckoutForm(fund: CheckoutProps["fund"], canPay: boolean, sampleEmail: string) {
   const client = useQueryClient();
   return useForm({
-    defaultValues: { ticketEmail: "", ticketEmailConfirm: "" },
+    defaultValues: { ticketEmail: sampleEmail, ticketEmailConfirm: sampleEmail },
     onSubmit: ({ value }) => {
       if (
         !canPay ||
@@ -164,12 +166,20 @@ function TransferEmail({ deal, form }: { deal: DealViewT; form: CheckoutForm }) 
   );
 }
 
-function Payment({ deal, fund }: { deal: DealViewT; fund: CheckoutProps["fund"] }) {
+function Payment({
+  deal,
+  fund,
+  sampleEmail,
+}: {
+  deal: DealViewT;
+  fund: CheckoutProps["fund"];
+  sampleEmail: string;
+}) {
   const balance = useQuery({ ...walletQuery, refetchOnMount: "always" });
   const data = balance.data;
   const price = deal.money.priceCents;
   const canPay = !!data && data.balanceCents >= price;
-  const form = useCheckoutForm(fund, canPay);
+  const form = useCheckoutForm(fund, canPay, sampleEmail);
   const failure = fund.isError ? toApiFailure(fund.error) : null;
   const retry = failure ? failureData(failure, "DEAL_RESERVED") : null;
   const total = formatDollars(price);
@@ -182,7 +192,17 @@ function Payment({ deal, fund }: { deal: DealViewT; fund: CheckoutProps["fund"] 
         void form.handleSubmit();
       }}
     >
-      <TransferEmail form={form} deal={deal} />
+      {sampleEmail ? (
+        <div className="grid gap-1.5">
+          <h2 className="font-bold">Sample transfer email</h2>
+          <p className="wrap-anywhere">{sampleEmail}</p>
+          <p className="text-pv-muted text-sm md:text-base">
+            This swap uses test funds. No email will be sent.
+          </p>
+        </div>
+      ) : (
+        <TransferEmail form={form} deal={deal} />
+      )}
       {failure && failure.code !== "INSUFFICIENT_BALANCE" ? (
         <InlineError
           message={
@@ -223,6 +243,8 @@ function Payment({ deal, fund }: { deal: DealViewT; fund: CheckoutProps["fund"] 
 }
 
 export function Checkout({ deal, fund, onBack }: CheckoutProps) {
+  const health = useHealth();
+  const sampleEmail = health.data?.emailPassword ? STAGING_TRANSFER_EMAIL : "";
   return (
     <div className="motion-safe:ease-pv-out relative isolate motion-safe:transition-[opacity,translate] motion-safe:duration-150 motion-safe:starting:translate-y-1 motion-safe:starting:opacity-0">
       <div
@@ -253,7 +275,16 @@ export function Checkout({ deal, fund, onBack }: CheckoutProps) {
             </Button>
           </div>
           <CompactOffer deal={deal} />
-          <Payment deal={deal} fund={fund} />
+          {health.data ? (
+            <Payment key={sampleEmail} deal={deal} fund={fund} sampleEmail={sampleEmail} />
+          ) : health.isError ? (
+            <InlineError
+              message="We couldn’t load checkout."
+              onRetry={() => void health.refetch()}
+            />
+          ) : (
+            <Skeleton className="h-48" />
+          )}
           <div className="md:hidden">
             <BuyingTerms deal={deal} checkout />
           </div>

@@ -7,7 +7,7 @@ import { TicketPrint } from "~/components/ticket/print";
 import { Button } from "~/components/ui/button";
 import { Modal } from "~/components/ui/dialog";
 import { Skeleton } from "~/components/ui/status";
-import { useViewerId } from "~/lib/auth";
+import { useDemoAccess, useViewerId } from "~/lib/auth";
 import { ticketProvider } from "~/lib/format";
 import { api } from "~/lib/queries";
 import type { EmailKind } from "~/shared/schemas";
@@ -65,6 +65,7 @@ export function SampleReceipt({
   open: boolean;
   onSample: () => void;
 }) {
+  const access = useDemoAccess();
   return (
     <Modal open={open} title="Try a sample receipt" onOpenChange={(next) => !next && onClose()}>
       <div className="relative flex min-h-28 flex-col justify-center overflow-hidden rounded-[21px] bg-(--app-royal) p-5 text-(--app-sky)">
@@ -79,7 +80,9 @@ export function SampleReceipt({
         <p className="mt-1 max-w-[65%] font-medium">Demo event</p>
       </div>
       <p className="text-pv-muted">
-        Use a sample ticket and test money. You can switch between buyer and seller in your account.
+        {access === "shared"
+          ? "Use a sample ticket and test money. You can switch between buyer and seller in your account."
+          : "Use a sample ticket and test funds. Open the listing in another browser with a second test account to try buying it."}
       </p>
       <Button icon={<Ticket aria-hidden className="size-5" />} onClick={onSample}>
         Use sample receipt

@@ -27,6 +27,8 @@ const PROVIDER_NAME: Record<EmailVerificationRow["provider"], ProviderName> = {
 const SOURCE_COLUMN = { eml: "eml_upload", gmail: "gmail", demo: "demo_generator" } as const;
 
 async function readRaw(services: Services, userId: string, input: EmailInputT): Promise<string> {
+  if (services.config.staging && input.source !== "demo")
+    throw new AppError("EMAIL_PROVIDER_UNSUPPORTED");
   if (input.source === "eml") {
     if (input.file.size === 0 || input.file.size > MAX_EML_BYTES)
       throw new AppError("EMAIL_UNREADABLE");
