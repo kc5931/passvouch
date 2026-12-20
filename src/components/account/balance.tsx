@@ -3,12 +3,13 @@ import { ArrowRight, Check, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { TicketPrint } from "~/components/ticket/print";
+import { BaseScanLink } from "~/components/ui/base-scan-link";
 import { Button } from "~/components/ui/button";
-import { useHealth, useMe } from "~/lib/auth";
+import { useHealth, useMe, useViewerId } from "~/lib/auth";
 import { failureData, toApiFailure } from "~/lib/errors";
 import { formatClockTime } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
-import { api, keys, walletQuery } from "~/lib/queries";
+import { api, meQuery, walletQuery } from "~/lib/queries";
 import { useNow, instantMs } from "~/lib/use-countdown";
 import { cn } from "~/lib/utils";
 type WalletViewT = Awaited<ReturnType<ReturnType<typeof api>["wallet"]["get"]>>;
@@ -17,7 +18,7 @@ const NOTE = "text-pv-muted text-[15px] leading-[1.42] text-pretty md:text-base"
 const ERROR = "text-[15px] font-medium text-(--app-wine)";
 export function AccountPass({ children }: { children: ReactNode }) {
   const me = useMe();
-  const wallet = useQuery(walletQuery);
+  const wallet = useQuery(walletQuery(me.data?.user?.id ?? null));
   const health = useHealth();
   const data = wallet.data;
   const ready = data && !wallet.isError && me.data?.balanceReady;
@@ -48,7 +49,10 @@ export function AccountPass({ children }: { children: ReactNode }) {
       </div>
       {ready || loading ? (
         testMode ? (
-          <p className="text-pv-muted text-sm md:text-[15px]">Demo funds have no cash value.</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-pv-muted text-sm md:text-[15px]">Demo funds have no cash value.</p>
+            {ready ? <BaseScanLink publicAddress={data.publicAddress} /> : null}
+          </div>
         ) : (
           <p className={NOTE}>Use your balance to buy tickets. It includes payouts and refunds.</p>
         )
@@ -115,10 +119,12 @@ export function Funding({
   faucet: NonNullable<WalletViewT["faucet"]>;
 }) {
   const queryClient = useQueryClient();
+  const viewerId = useViewerId();
   const claim = useMutation({
     mutationFn: () => api().wallet.claimTestnetFunds({}),
     onSuccess: (next) => {
-      queryClient.setQueryData(keys.wallet, next);
+      if (!viewerId || queryClient.getQueryData(meQuery.queryKey)?.user?.id !== viewerId) return;
+      queryClient.setQueryData(walletQuery(viewerId).queryKey, next);
     },
   });
   const now = useNow();

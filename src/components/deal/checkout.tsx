@@ -10,7 +10,7 @@ import type { DealActions } from "~/components/deal/use-deal-actions";
 import { Button } from "~/components/ui/button";
 import { TextField } from "~/components/ui/field";
 import { InlineError, Skeleton } from "~/components/ui/status";
-import { useHealth } from "~/lib/auth";
+import { useHealth, useViewerId } from "~/lib/auth";
 import { failureData, toApiFailure } from "~/lib/errors";
 import { formatRetryTime, ticketProvider } from "~/lib/format";
 import { formatDollars } from "~/lib/money";
@@ -44,6 +44,7 @@ interface CheckoutProps {
 
 function useCheckoutForm(fund: CheckoutProps["fund"], canPay: boolean, sampleEmail: string) {
   const client = useQueryClient();
+  const viewerId = useViewerId();
   return useForm({
     defaultValues: { ticketEmail: sampleEmail, ticketEmailConfirm: sampleEmail },
     onSubmit: ({ value }) => {
@@ -63,7 +64,7 @@ function useCheckoutForm(fund: CheckoutProps["fund"], canPay: boolean, sampleEma
           onError(error) {
             const short = failureData(toApiFailure(error), "INSUFFICIENT_BALANCE");
             if (!short) return;
-            client.setQueryData(walletQuery.queryKey, (current) =>
+            client.setQueryData(walletQuery(viewerId).queryKey, (current) =>
               current ? { ...current, balanceCents: short.balanceCents } : current,
             );
             void client.invalidateQueries({ queryKey: keys.wallet });
@@ -175,7 +176,8 @@ function Payment({
   fund: CheckoutProps["fund"];
   sampleEmail: string;
 }) {
-  const balance = useQuery({ ...walletQuery, refetchOnMount: "always" });
+  const viewerId = useViewerId();
+  const balance = useQuery({ ...walletQuery(viewerId), refetchOnMount: "always" });
   const data = balance.data;
   const price = deal.money.priceCents;
   const canPay = !!data && data.balanceCents >= price;

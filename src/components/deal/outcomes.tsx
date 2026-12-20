@@ -11,6 +11,7 @@ import {
   SwapsLink,
 } from "~/components/deal/tracker-layout";
 import { duration, PriceLine, Seats } from "~/components/deal/tracker-parts";
+import { BaseScanLink } from "~/components/ui/base-scan-link";
 import { buttonStyles } from "~/components/ui/button";
 import { calendarFileUrl, PROVIDER_LABEL } from "~/lib/format";
 import type { DealViewT } from "~/shared/schemas";
@@ -88,6 +89,7 @@ export function ReleasedPanel({ deal }: OutcomeProps) {
             <PriceLine label="Buyer fee" cents={0} />
             <PriceLine label="You paid" cents={money.priceCents} total />
           </dl>
+          <BaseScanLink deal={deal} />
           <div className="flex flex-col gap-3">
             <ProviderLink primary provider={ticket.provider} />
             <a
@@ -107,6 +109,7 @@ export function ReleasedPanel({ deal }: OutcomeProps) {
             <PriceLine label="Your payout" cents={money.sellerPayoutCents} total separated />
           </dl>
           <p className={noteText}>We added the payout to your PassVouch balance.</p>
+          <BaseScanLink deal={deal} />
           <BalanceLink />
           <SwapsLink />
         </>
@@ -164,6 +167,7 @@ export function RefundedPanel({ deal }: OutcomeProps) {
           We returned the payment to {buyer ? "your" : "the buyer’s"} PassVouch balance.
         </p>
       </div>
+      <BaseScanLink deal={deal} />
       <div className="flex flex-col gap-3">
         {buyer ? <BalanceLink /> : <MySwaps />}
         <Link className={buttonStyles("secondary")} to="/browse">

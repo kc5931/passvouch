@@ -99,6 +99,7 @@ function toView(services: Services, wallet: WalletRow): WalletViewT {
   const lastClaim = wallet.lastFaucetClaimedAt?.getTime() ?? null;
   return {
     balanceCents: balanceCentsOf(wallet),
+    publicAddress: wallet.chainId === 84532 ? wallet.address : null,
     testMode,
     faucet: testMode
       ? {

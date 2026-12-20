@@ -90,6 +90,71 @@ describe("applyEscrowEvents", () => {
   });
 });
 
+describe("Base Sepolia explorer details", () => {
+  it("returns only the signed-in user's public testnet address", async () => {
+    const backend = await createBackend(fixtures);
+    const owner = await backend.user("Owner");
+    const other = await backend.user("Other");
+    const api = backend.clientFor(owner);
+    expect((await api.wallet.get({})).publicAddress).toBeNull();
+
+    backend.services.config = getConfig({ DB: backend.testDb.d1, PASSVOUCH_CHAIN: "base-sepolia" });
+    const address = `0x${"12".repeat(20)}`;
+    await backend.services.db.insert(schema.wallets).values([
+      { userId: other.id, chainId: 84532, address: `0x${"ab".repeat(20)}`, kind: "simulated" },
+      {
+        userId: owner.id,
+        chainId: 84532,
+        address,
+        kind: "simulated",
+        providerAccountRef: "private",
+      },
+    ]);
+    const view = await api.wallet.get({});
+    expect(view.publicAddress).toBe(address);
+    expect(view).not.toHaveProperty("providerAccountRef");
+    await expect(backend.clientFor(null).wallet.get({})).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
+    backend.services.config = getConfig({ DB: backend.testDb.d1, PASSVOUCH_CHAIN: "base" });
+    expect((await api.wallet.get({})).publicAddress).toBeNull();
+  });
+
+  it("shows the latest confirmed receipt only in participant views, even after a local event", async () => {
+    const backend = await createBackend(fixtures);
+    const { api, buyerApi, deal } = await fundedDeal(backend);
+    const input = { dealId: deal.id };
+    expect((await api.deals.getById(input)).transactionHash).toBeNull();
+    const { db } = backend.services;
+    const hash = `0x${"ab".repeat(32)}`;
+    await db.update(schema.deals).set({ chainId: 84532 }).where(eq(schema.deals.id, deal.id));
+    await db
+      .update(schema.dealEvents)
+      .set({ txHash: hash })
+      .where(eq(schema.dealEvents.type, "funded"));
+    const buyer = await buyerApi.deals.getById(input);
+    expect(buyer.transactionHash).toBe(hash);
+    expect((await api.deals.getById(input)).transactionHash).toBe(hash);
+    expect((await api.deals.listMine({})).items[0]).not.toHaveProperty("transactionHash");
+    const stranger = backend.clientFor(await backend.user("Visitor"));
+    expect((await stranger.deals.getById(input)).transactionHash).toBeNull();
+    expect((await backend.clientFor(null).deals.getById(input)).transactionHash).toBeNull();
+    await db
+      .update(schema.deals)
+      .set({ buyerVerifiedAt: null })
+      .where(eq(schema.deals.id, deal.id));
+    expect((await buyerApi.deals.getById(input)).transactionHash).toBeNull();
+    expect((await api.deals.getById(input)).transactionHash).toBe(hash);
+    await db.update(schema.deals).set({ chainId: 8453 }).where(eq(schema.deals.id, deal.id));
+    expect((await api.deals.getById(input)).transactionHash).toBeNull();
+    await db.update(schema.deals).set({ chainId: 84532 }).where(eq(schema.deals.id, deal.id));
+    await db.update(schema.dealEvents).set({ logIndex: null });
+    expect((await api.deals.getById(input)).transactionHash).toBeNull();
+    await db.update(schema.dealEvents).set({ txHash: null });
+    expect((await api.deals.getById(input)).transactionHash).toBeNull();
+  });
+});
+
 describe("deal stream", () => {
   it("requests Western North America for each new deal hub", () => {
     const getByName = vi.fn<DurableObjectNamespace["getByName"]>();

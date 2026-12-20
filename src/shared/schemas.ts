@@ -94,6 +94,7 @@ export const DealView = z.strictObject({
     resolvedAt: IsoDate.nullable(),
   }),
   transferTo: z.string().max(254).nullable(),
+  transactionHash: Hex32Schema.nullable(),
   buyerDetailsMatch: z.boolean().nullable(),
   resolution: z.strictObject({ type: ResolvedTypeSchema, reason: ResolvedReasonSchema }).nullable(),
   actions: z.array(DealAction).max(9),
@@ -104,6 +105,7 @@ export type DealViewT = z.infer<typeof DealView>;
 
 export const DealSummary = DealView.omit({
   transferTo: true,
+  transactionHash: true,
   deadlines: true,
   timeline: true,
 }).extend({
@@ -373,6 +375,7 @@ export const FAUCET_BALANCE_CAP_CENTS = 2_000_000;
 
 const WalletView = z.strictObject({
   balanceCents: Cents,
+  publicAddress: AddressSchema.nullable(),
   testMode: z.boolean(),
   faucet: z
     .strictObject({

@@ -78,11 +78,14 @@ export const meQuery = queryOptions({
   staleTime: 60_000,
 });
 
-export const walletQuery = queryOptions({
-  queryKey: keys.wallet,
-  queryFn: ({ signal }) => api().wallet.get({}, { signal }),
-  staleTime: 15_000,
-});
+export function walletQuery(viewerId: string | null) {
+  return queryOptions({
+    queryKey: [...keys.wallet, viewerId] as const,
+    queryFn: ({ signal }) => api().wallet.get({}, { signal }),
+    enabled: viewerId !== null,
+    staleTime: 15_000,
+  });
+}
 
 export function dealQuery(dealId: string) {
   return queryOptions({

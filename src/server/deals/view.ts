@@ -1,10 +1,10 @@
-import { and, count, eq, isNull, max } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, max, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 
 import type { Db } from "../../db";
 import { schema } from "../../db";
 import type { DealRow } from "../../db/schema";
-import { MASK_POLICY } from "../../shared/canonical";
+import { isHex32, MASK_POLICY } from "../../shared/canonical";
 import type { ProviderName } from "../../shared/canonical";
 import { deriveDealStatus, toMs } from "../../shared/deal-status";
 import type { DealStatus } from "../../shared/deal-status";
@@ -84,12 +84,30 @@ export function actionsFor(
   return [];
 }
 
-async function latestSeq(db: Db, dealId: string): Promise<number> {
+async function latestEventInfo(db: Db, dealId: string, includeReceipt: boolean) {
+  const events = schema.dealEvents;
+  const latestReceipt = db
+    .select({ hash: events.txHash })
+    .from(events)
+    .where(
+      and(
+        eq(events.dealId, dealId),
+        isNotNull(events.txHash),
+        isNotNull(events.logIndex),
+        isNull(events.deletedAt),
+      ),
+    )
+    .orderBy(desc(events.seq))
+    .limit(1);
   const [row] = await db
-    .select({ value: max(schema.dealEvents.seq) })
-    .from(schema.dealEvents)
-    .where(eq(schema.dealEvents.dealId, dealId));
-  return row?.value ?? 0;
+    .select({
+      cursor: max(events.seq),
+      transactionHash: includeReceipt ? sql<string | null>`(${latestReceipt})` : sql<null>`null`,
+    })
+    .from(events)
+    .where(eq(events.dealId, dealId));
+  const hash = row?.transactionHash?.toLowerCase();
+  return { cursor: row?.cursor ?? 0, transactionHash: hash && isHex32(hash) ? hash : null };
 }
 
 async function sellerFirstName(db: Db, userId: string): Promise<string> {
@@ -131,6 +149,9 @@ export async function buildDealView(
   const status = deriveDealStatus(deal, nowMs);
   const claimAvailable = claimAvailableFor(deal.provider);
   const participant = role !== "visitor";
+  const includeReceipt =
+    deal.chainId === 84532 &&
+    (role === "seller" || (role === "buyer" && deal.buyerVerifiedAt !== null));
   return {
     id: DealId.parse(deal.id),
     status,
@@ -177,7 +198,7 @@ export async function buildDealView(
         : null,
     actions: actionsFor(status, role, deal, viewer, claimAvailable),
     claimAvailable,
-    cursor: await latestSeq(db, deal.id),
+    ...(await latestEventInfo(db, deal.id, includeReceipt)),
   };
 }
 
@@ -196,6 +217,7 @@ export async function buildDealSummary(
 ): Promise<DealSummaryT> {
   const {
     transferTo: _transferTo,
+    transactionHash: _transactionHash,
     deadlines: _deadlines,
     timeline: _timeline,
     ...view
