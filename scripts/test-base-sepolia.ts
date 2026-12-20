@@ -1,8 +1,8 @@
 /**
  * Live PassVouch swap on Base Sepolia (or a local Anvil node) with real signed transactions.
  *
- * DEPLOYER_PRIVATE_KEY=0x... bun scripts/test-base-sepolia.ts --dry-run DEPLOYER_PRIVATE_KEY=0x...
- * bun scripts/test-base-sepolia.ts
+ * Run `bun --env-file=.env.sepolia scripts/test-base-sepolia.ts --dry-run` to check readiness. Omit
+ * `--dry-run` to send both test swaps.
  *
  * Env: `DEPLOYER_PRIVATE_KEY` (or `TESTNET_PRIVATE_KEY`), `BASE_RPC_URL` (default
  * https://sepolia.base.org), optional `ESCROW_ADDRESS` and `TOKEN_ADDRESS` to attach. Without them
@@ -49,9 +49,10 @@ const run = promisify(execFile);
 const DEFAULT_RPC_URL = "https://sepolia.base.org";
 const FORGE = join(homedir(), ".foundry/bin/forge");
 const CONTRACTS_DIR = join(import.meta.dirname, "../contracts");
-const PRICE_UNITS = 5_000_000n;
+const PRICE_UNITS = 420_000_000n;
+const REFUND_UNITS = 350_000_000n;
 const FEE_UNITS = PRICE_UNITS / 100n;
-const BUYER_EMAIL = "fan.buyer@example.com";
+const BUYER_EMAIL = "bea@demo-mail.passvouch.app";
 const SELLER_EMAIL = "seller@example.com";
 const EVENT_LEAD_SECONDS = 45 * 24 * 3600;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -305,7 +306,7 @@ class Session {
   }
 
   static async create(adapter: JsonRpcEscrowAdapter, prover: AttestedDkimProver, now: number) {
-    const signer = await createDkimSigner("ticketmaster.com", `live${now}`);
+    const signer = await createDkimSigner("demo-mail.passvouch.app", `live${now}`);
     return new Session(adapter, prover, now, runId(), signer);
   }
 
@@ -324,12 +325,12 @@ class Session {
 
   private base(tag: string, seats: SampleSeat[]) {
     return {
-      provider: "ticketmaster" as const,
+      provider: "demo" as const,
       messageId: `${tag}-${this.id}-${crypto.randomUUID().slice(0, 8)}`,
       date: rfcDate(this.now),
       to: SELLER_EMAIL,
       event: eventLine(this.now),
-      ownerFirstName: "Pat",
+      ownerFirstName: "Sam",
       seats,
     };
   }
@@ -337,7 +338,7 @@ class Session {
   private async verified(raw: string, kind: EmailKindName): Promise<VerifiedEmail> {
     const result = await verifyEmail(
       raw,
-      { resolver: this.resolver, allowDemo: false, nowMs: this.now * 1000 },
+      { resolver: this.resolver, allowDemo: true, nowMs: this.now * 1000 },
       kind,
     );
     if (!result.ok) throw new Fail(`Email ${kind} failed verification: ${JSON.stringify(result)}`);
@@ -361,7 +362,7 @@ class Session {
       sellerAcceptedMessage({
         ...this.base("seller-accepted", []),
         date: rfcDate(at),
-        maskedRecipient: "f*@example.com",
+        maskedRecipient: "b*@demo-mail.passvouch.app",
       }),
       { signedAtSeconds: at },
     );
@@ -375,7 +376,7 @@ class Session {
         ...this.base("buyer-accepted", [seat]),
         date: rfcDate(at),
         to: BUYER_EMAIL,
-        senderFirstName: "Pat S.",
+        senderFirstName: "Sam S.",
       }),
       { signedAtSeconds: at },
     );
@@ -394,7 +395,13 @@ async function party(adapter: JsonRpcEscrowAdapter, name: string, id: string): P
   return { userId, address: wallet.address };
 }
 
-async function openListing(s: Session, seller: Party, seat: SampleSeat, chainId: number) {
+async function openListing(
+  s: Session,
+  seller: Party,
+  seat: SampleSeat,
+  chainId: number,
+  amount: bigint,
+) {
   const email = await s.listingEmail(seat);
   const proved = await s.prover.prove({
     verified: email,
@@ -406,20 +413,26 @@ async function openListing(s: Session, seller: Party, seat: SampleSeat, chainId:
   const ref = asHex32(
     `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
   );
-  const tx = await s.adapter.openDeal(seller, { ref, amount: PRICE_UNITS, proof: proved.proof });
+  const tx = await s.adapter.openDeal(seller, { ref, amount, proof: proved.proof });
   printTx(chainId, "openDeal", tx);
   return s.adapter.computeDealId(seller.address, ref);
 }
 
-async function fundListing(s: Session, buyer: Party, dealId: Hex32, chainId: number) {
-  const mint = await s.adapter.wallets.mintTestFunds(buyer.address, PRICE_UNITS);
+async function fundListing(
+  s: Session,
+  buyer: Party,
+  dealId: Hex32,
+  chainId: number,
+  amount: bigint,
+) {
+  const mint = await s.adapter.wallets.mintTestFunds(buyer.address, amount);
   printTx(chainId, "TestUSD.mint", mint);
   const email = BUYER_EMAIL;
   const tx = await s.adapter.fund(buyer, {
     dealId,
-    amount: PRICE_UNITS,
+    amount,
     buyerEmailCommitment: s.adapter.buyerEmailCommitment(dealId, buyerEmailHash(email)),
-    recipientHintHash: recipientHintHash(email, "TICKETMASTER"),
+    recipientHintHash: recipientHintHash(email, "DEMO"),
   });
   printTx(chainId, "approve + fund", tx);
 }
@@ -434,8 +447,14 @@ async function happyPath(s: Session, chainId: number, feeRecipient: Address) {
   const seller = await party(s.adapter, "seller", s.id);
   const buyer = await party(s.adapter, "buyer", s.id);
   const feeBefore = await s.adapter.wallets.getTokenBalance(feeRecipient);
-  const dealId = await openListing(s, seller, randomSeat(), chainId);
-  await fundListing(s, buyer, dealId, chainId);
+  const dealId = await openListing(
+    s,
+    seller,
+    { section: "108", row: "26", seat: "13" },
+    chainId,
+    PRICE_UNITS,
+  );
+  await fundListing(s, buyer, dealId, chainId, PRICE_UNITS);
   expect((await stateOf(s, dealId)) === "Funded", "deal is Funded");
   printTx(chainId, "markTransferred", await s.adapter.markTransferred(seller, dealId));
   printTx(chainId, "confirmReceived", await s.adapter.confirmReceived(buyer, dealId));
@@ -455,10 +474,10 @@ async function disputePath(s: Session, chainId: number) {
   log("\nDispute path: list, fund, seller claim, wrong-seat buyer dispute");
   const seller = await party(s.adapter, "seller2", s.id);
   const buyer = await party(s.adapter, "buyer2", s.id);
-  const seat = randomSeat();
-  const wrongSeat = { ...seat, section: String(Number(seat.section) + 1) };
-  const dealId = await openListing(s, seller, seat, chainId);
-  await fundListing(s, buyer, dealId, chainId);
+  const seat = { section: "108", row: "26", seat: "14" };
+  const wrongSeat = { ...seat, seat: "21" };
+  const dealId = await openListing(s, seller, seat, chainId, REFUND_UNITS);
+  await fundListing(s, buyer, dealId, chainId, REFUND_UNITS);
 
   const claimAt = await s.adapter.now();
   const claimProof = await s.prover.prove({
@@ -488,7 +507,7 @@ async function disputePath(s: Session, chainId: number) {
   );
   expect((await stateOf(s, dealId)) === "Refunded", "deal is Refunded");
   const buyerBalance = await s.adapter.wallets.getTokenBalance(buyer.address);
-  expect(buyerBalance === PRICE_UNITS, `buyer refunded 100% (${buyerBalance})`);
+  expect(buyerBalance === REFUND_UNITS, `buyer refunded 100% (${buyerBalance})`);
   expect(
     (await s.adapter.wallets.getTokenBalance(seller.address)) === 0n,
     "seller received nothing",
@@ -598,7 +617,7 @@ async function main(): Promise<void> {
     address: info.registry,
     abi: registryAbi,
     functionName: "setDKIMPublicKeyHash",
-    args: ["ticketmaster.com", await session.dkimKeyHash()],
+    args: ["demo-mail.passvouch.app", await session.dkimKeyHash()],
   });
   await client.waitForTransactionReceipt({ hash: registration });
   log(`  setDKIMPublicKeyHash   ${explorer(check.chainId, registration)}`);
