@@ -12,7 +12,7 @@ import { errorMessage } from "~/lib/errors";
 import type { ApiFailure } from "~/lib/errors";
 import { api } from "~/lib/queries";
 import { cn } from "~/lib/utils";
-import { MAX_EML_BYTES } from "~/shared/schemas";
+import { MAX_EML_BYTES } from "~/shared/limits";
 import type { EmailInput, EmailKind } from "~/shared/schemas";
 
 export type EmailPick = z.infer<typeof EmailInput>;

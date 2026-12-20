@@ -8,6 +8,7 @@ import {
   RESOLVED_REASONS,
   RESOLVED_TYPES,
 } from "./deal-status";
+import { MAX_EML_BYTES } from "./limits";
 
 /** Strict Zod v4 schemas, error table, and stream types. */
 
@@ -28,8 +29,6 @@ export const ResolvedReasonSchema = z.enum(RESOLVED_REASONS);
 export const ResolvedTypeSchema = z.enum(RESOLVED_TYPES);
 export const Hex32Schema = z.string().regex(/^0x[0-9a-f]{64}$/);
 export const AddressSchema = z.string().regex(/^0x[0-9a-f]{40}$/);
-
-export const MAX_EML_BYTES = 2_000_000;
 
 export const EmailInput = z.discriminatedUnion("source", [
   z.strictObject({

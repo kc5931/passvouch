@@ -1,9 +1,8 @@
+import { MAX_EML_BYTES } from "../../shared/limits";
 import { sha256, verifyDkim } from "./dkim";
 import { toHex, utf8Encode } from "./encoding";
 import { allowedDkimDomains, parseVerifiedEmail } from "./parsers";
 import type { DkimKeyResolver, EmailKindName, VerifiedEmail, VerifyFailure } from "./types";
-
-export const MAX_EML_BYTES = 2_000_000;
 
 export interface VerifierContext {
   resolver: DkimKeyResolver;
