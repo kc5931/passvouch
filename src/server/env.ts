@@ -18,6 +18,7 @@ export interface PassVouchEnv {
   PASSVOUCH_TIMER_PROFILE?: string;
   PASSVOUCH_DEMO?: string;
   BASE_RPC_URL?: string;
+  BASE_SECONDARY_RPC_URL?: string;
   ESCROW_ADDRESS?: string;
   TOKEN_ADDRESS?: string;
   CDP_API_KEY_ID?: string;

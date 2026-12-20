@@ -74,6 +74,7 @@ function buildJsonRpc(env: PassVouchEnv, config: AppConfig): ChainRuntime {
     deployerPrivateKey: deployerKey,
     ...(config.staging
       ? {
+          ...(env.BASE_SECONDARY_RPC_URL && { secondaryRpcUrl: env.BASE_SECONDARY_RPC_URL }),
           walletMasterKey: requireHex(env, "WALLET_MASTER_KEY"),
           gasFloorWei: 10_000_000_000_000n,
           gasTargetWei: 30_000_000_000_000n,

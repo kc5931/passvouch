@@ -7,11 +7,12 @@ import {
   createPublicClient,
   createWalletClient,
   encodeFunctionData,
+  fallback,
   http,
   keccak256,
   stringToHex,
 } from "viem";
-import type { PublicClient, TransactionReceipt, WalletClient } from "viem";
+import type { Log, PublicClient, TransactionReceipt, WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { baseSepolia, foundry } from "viem/chains";
@@ -48,6 +49,7 @@ export interface JsonRpcAdapterConfig {
   /** Local Anvil (31337) or Base Sepolia (84532). Base mainnet is rejected at construction. */
   chainId: JsonRpcChainId;
   rpcUrl: string;
+  secondaryRpcUrl?: string;
   escrowAddress: Address;
   tokenAddress: Address;
   /**
@@ -132,11 +134,11 @@ export class JsonRpcEscrowAdapter implements EscrowAdapter, WalletProvider {
     this.gasFloor = config.gasFloorWei ?? GAS_DEFAULTS[config.chainId].floor;
     this.gasTarget = config.gasTargetWei ?? GAS_DEFAULTS[config.chainId].target;
     const chain = config.chainId === 84_532 ? baseSepolia : foundry;
-    this.publicClient = createPublicClient({
-      chain,
-      transport: http(config.rpcUrl),
-    }) as PublicClient;
-    this.walletClient = createWalletClient({ chain, transport: http(config.rpcUrl) });
+    const transport = config.secondaryRpcUrl
+      ? fallback([http(config.rpcUrl), http(config.secondaryRpcUrl)])
+      : http(config.rpcUrl);
+    this.publicClient = createPublicClient({ chain, transport }) as PublicClient;
+    this.walletClient = createWalletClient({ chain, transport });
   }
 
   private get scope(): ChainScope {
@@ -161,7 +163,11 @@ export class JsonRpcEscrowAdapter implements EscrowAdapter, WalletProvider {
         challengeWindow: Number(raw.challengeWindow),
         settlementGrace: Number(raw.settlementGrace),
         maxClockSkew: Number(raw.maxClockSkew),
-      }));
+      }))
+      .catch((error: unknown) => {
+        this.timers = null;
+        throw error;
+      });
     return this.timers;
   }
 
@@ -173,7 +179,11 @@ export class JsonRpcEscrowAdapter implements EscrowAdapter, WalletProvider {
         abi: passVouchEscrowAbi,
         functionName: "verifier",
       })
-      .then((address) => asAddress(address));
+      .then((address) => asAddress(address))
+      .catch((error: unknown) => {
+        this.verifier = null;
+        throw error;
+      });
     return this.verifier;
   }
 
@@ -230,11 +240,16 @@ export class JsonRpcEscrowAdapter implements EscrowAdapter, WalletProvider {
 
   /** Refuses to send when the node is not the chain this adapter was configured for. */
   private assertChain(): Promise<void> {
-    this.chainChecked ??= this.publicClient.getChainId().then((remote) => {
-      if (remote === this.chainId) return;
-      this.chainChecked = null;
-      throw new Error(`RPC reports chain ${remote}, adapter is configured for ${this.chainId}`);
-    });
+    this.chainChecked ??= this.publicClient
+      .getChainId()
+      .then((remote) => {
+        if (remote === this.chainId) return;
+        throw new Error(`RPC reports chain ${remote}, adapter is configured for ${this.chainId}`);
+      })
+      .catch((error: unknown) => {
+        this.chainChecked = null;
+        throw error;
+      });
     return this.chainChecked;
   }
 
@@ -392,11 +407,18 @@ export class JsonRpcEscrowAdapter implements EscrowAdapter, WalletProvider {
     const upper =
       toBlock === "latest" ? await this.publicClient.getBlockNumber({ cacheTime: 0 }) : toBlock;
     if (upper < fromBlock) return { logs: [] as EscrowLog[], toBlock: upper };
-    const raw = await this.publicClient.getLogs({
-      address: this.escrowAddress,
-      fromBlock,
-      toBlock: upper,
-    });
+    // Base's public RPC rejects eth_getLogs ranges larger than 200 blocks.
+    const batchSize = this.chainId === 84_532 ? 200n : upper - fromBlock + 1n;
+    const raw: Log[] = [];
+    for (let start = fromBlock; start <= upper; start += batchSize) {
+      const end = start + batchSize - 1n;
+      const page = await this.publicClient.getLogs({
+        address: this.escrowAddress,
+        fromBlock: start,
+        toBlock: end < upper ? end : upper,
+      });
+      raw.push(...page);
+    }
     const blocks = new Map<bigint, number>();
     for (const number of new Set(raw.map((log) => log.blockNumber)))
       if (number !== null)
